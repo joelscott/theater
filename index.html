@@ -291,8 +291,8 @@ const api = {
   async markSeen(id){ const {error} = await sb.from('tickets').update({seen_at:now()}).eq('id', id); if (error) throw error; },
   async assign(id, userId){ const {error} = await sb.from('tickets').update({assigned_to:userId}).eq('id', id); if (error) throw error; },
   async listPeople(){
-    const {data, error} = await sb.from('profiles').select('user_id,display_name,email,role,theater_id').order('created_at');
-    if (error) throw error; return data.filter(p => p.role === 'admin' || p.theater_id === cur.id);
+    const {data, error} = await sb.rpc('assignable_people', {p_theater:cur.id});
+    if (error) throw error; return data || [];
   },
   async deleteTicket(t){
     const {data, error} = await sb.from('tickets').delete().eq('id', t.id).select('id'); if (error) throw error;
@@ -445,6 +445,9 @@ function visible(){
   return list;
 }
 
+/* These only hide controls; the database enforces the same limits (private.stamp_ticket). */
+const canAssign = () => me.role === 'admin' || me.role === 'general_manager';
+const canFix = () => canAssign() || me.role === 'manager';
 const canSee = t => !t.seenAt && t.status === 'open' && (me.role === 'admin' || t.assignedTo === me.user_id);
 /* "Sent" means the push service accepted the alert; only the Seen button proves a person looked. */
 function statusLine(t){
@@ -473,7 +476,7 @@ function card(t){
     '<div class="row1"><span class="badge" style="background:' + p.color + '">' + p.label + '</span><h3>' + esc(t.title) + '</h3></div>' +
     '<div class="meta">' + bits.join(' · ') + '</div>' +
     (t.description ? '<p class="desc">' + esc(t.description) + '</p>' : '') + statusLine(t) + '</div>' +
-    '<div class="actions">' + (canSee(t) ? '<button class="btn small primary" data-act="seen">I’ve seen it</button>' : '') + '<button class="btn small" data-act="' + (view === 'open' ? 'fix' : 'restore') + '">' + (view === 'open' ? 'Mark fixed' : 'Restore') + '</button></div></article>';
+    '<div class="actions">' + (canSee(t) ? '<button class="btn small primary" data-act="seen">I’ve seen it</button>' : '') + (canFix() ? '<button class="btn small" data-act="' + (view === 'open' ? 'fix' : 'restore') + '">' + (view === 'open' ? 'Mark fixed' : 'Restore') + '</button>' : '') + '</div></article>';
 }
 
 function render(){
@@ -556,7 +559,7 @@ async function openTicket(id){
     '<div class="grid3"><div><label class="f" for="fPrio">Priority</label><select id="fPrio">' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('') + '</select></div>' +
     '<div><label class="f" for="fArea">Area</label><select id="fArea">' + areas.map(a => '<option>' + esc(a) + '</option>').join('') + '</select></div>' +
     '<div><label class="f" for="fBy">Reported by</label><input id="fBy" placeholder="Your name"></div></div>' +
-    (!isNew && me.role === 'admin' ? '<label class="f" for="fAssign">Assigned to</label><select id="fAssign"><option value="' + esc(d.assignedTo || '') + '">' + esc(d.assignedName || 'Nobody') + '</option></select>' : '') +
+    (!isNew && canAssign() ? '<label class="f" for="fAssign">Assigned to</label><select id="fAssign"><option value="' + esc(d.assignedTo || '') + '">' + esc(d.assignedName || 'Nobody') + '</option></select>' : '') +
     '<label class="f">Photos</label><div class="photos" id="photoGrid"></div>' +
     '<div style="margin-top:8px"><label class="btn small">+ Add photos<input type="file" id="fPhotos" accept="image/*" multiple hidden></label></div>' +
     '<label class="f">Location on blueprint</label><div class="pinbox" id="pinBox"></div>' +
@@ -564,7 +567,7 @@ async function openTicket(id){
     (isNew ? '<textarea id="fFirstNote" rows="2" placeholder="Optional first note"></textarea>' :
       '<ul class="notes" id="noteList"></ul><div class="addnote"><input id="fNewNote" placeholder="Add a note (what you tried, parts ordered…)"><button class="btn" id="addNoteBtn">Add</button></div>') +
     '<div class="foot">' +
-    (isNew ? '' : (d.status === 'open' ? '<button class="btn" id="fixBtn">✓ Mark fixed</button>' : '<button class="btn" id="restoreBtn">↩ Restore to open list</button>' + (me.role === 'admin' ? '<button class="btn danger" id="delBtn">Delete forever</button>' : ''))) +
+    (isNew || !canFix() ? '' : (d.status === 'open' ? '<button class="btn" id="fixBtn">✓ Mark fixed</button>' : '<button class="btn" id="restoreBtn">↩ Restore to open list</button>' + (me.role === 'admin' ? '<button class="btn danger" id="delBtn">Delete forever</button>' : ''))) +
     '<span class="grow"></span><button class="btn ghost" data-close>' + (isNew ? 'Cancel' : 'Close') + '</button><button class="btn primary" id="saveBtn">' + (isNew ? 'Create ticket' : 'Save changes') + '</button></div></div>';
 
   const g = s => $(s, dlg);
@@ -667,7 +670,7 @@ async function openTicket(id){
   const as = g('#fAssign');
   if (as) api.listPeople().then(list => {
     if (d.assignedTo && !list.some(p => p.user_id === d.assignedTo)) return;
-    as.innerHTML = list.map(p => '<option value="' + p.user_id + '"' + (p.user_id === d.assignedTo ? ' selected' : '') + '>' + esc(p.display_name || p.email) + '</option>').join('');
+    as.innerHTML = list.map(p => '<option value="' + p.user_id + '"' + (p.user_id === d.assignedTo ? ' selected' : '') + '>' + esc(p.display_name) + '</option>').join('');
   }).catch(() => {});
   const fx = g('#fixBtn');
   if (fx) fx.onclick = guard(async () => { collect(); await setStatus(d, 'fixed', 'Marked fixed'); await loadAll(); toast('Moved to archive'); dlg.close(); });
@@ -682,7 +685,7 @@ async function openTicket(id){
 }
 
 /* ============================== ADMIN PANEL ============================== */
-/* Theater roles all have the same access today; only 'admin' has more (see is_admin() in the database). */
+/* Staff add and edit tickets; managers also fix and reopen; general managers also assign. See canFix/canAssign. */
 const THEATER_ROLES = {general_manager:'General manager', manager:'Manager', staff:'Staff'};
 const roleOptions = sel => Object.entries(THEATER_ROLES).map(([v, n]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + n + '</option>').join('');
 async function openAdmin(){
