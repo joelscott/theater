@@ -1,0 +1,315 @@
+'use strict';
+/* Renovation tracker. Loaded after index.html's main script and uses its helpers ($, esc, sb, me, cur, toast…).
+   Only admins and the theater's owner can read this data; only admins can change it. The database enforces both. */
+const R = {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'};
+const R_STATUS = {
+  not_started:{label:'Not started', color:'#7a8b99'}, in_progress:{label:'In progress', color:'#1e88e5'},
+  on_hold:{label:'On hold', color:'#b45309'}, done:{label:'Done', color:'#2e7d32'}
+};
+const R_COST = {labor:'Labor', materials:'Materials', outside:'Outside contractor', other:'Other'};
+const R_DOC = {estimate:'Estimate', invoice:'Invoice or receipt', drawing:'Drawing', permit:'Permit', other:'Other'};
+const R_KIND = {note:'Note', issue:'Issue', comment:'Comment', system:'Update'};
+const rAdmin = () => me.role === 'admin';
+const rProject = () => R.projects.find(p => p.id === R.id);
+const money = n => n == null ? 'Not priced' : (n < 0 ? '−' : '') + '$' + Math.abs(+n).toLocaleString('en-US', {minimumFractionDigits: +n % 1 ? 2 : 0, maximumFractionDigits:2});
+const sum = (list, f) => list.reduce((a, x) => a + (+f(x) || 0), 0);
+const day = d => new Date(d + 'T12:00:00').toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'});
+const opts = (map, sel) => Object.entries(map).map(([v, n]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + esc(n.label || n) + '</option>').join('');
+const localDay = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const ok = r => { if (r.error) throw r.error; return r.data; };
+const changed = r => { const d = ok(r); if (!d || !d.length) throw new Error('Nothing was changed. Your login may not have permission.'); return d; };
+const rGuard = fn => async e => { try { await fn(e); } catch (err) { toast('Error: ' + errMsg(err)); } };
+function parseMoney(v, blankOk){
+  const s = String(v).replace(/[$,\s]/g, '');
+  if (!s && blankOk) return null;
+  if (!/^-?\d+(\.\d{1,2})?$/.test(s)) throw new Error('Type the amount as a number, like 1250 or 1250.50');
+  return +s;
+}
+
+/* ---------- data ---------- */
+async function rLoad(){
+  R.projects = ok(await sb.from('projects').select('*').eq('theater_id', cur.id).order('created_at'));
+  if (!rProject()) R.id = (R.projects.find(p => !p.archived_at) || R.projects[0] || {}).id || null;
+  if (!R.id){ R.items = R.log = R.costs = R.docs = []; return; }
+  const get = (t, col, asc) => sb.from(t).select('*').eq('project_id', R.id).order(col, {ascending:asc});
+  const [i, l, c, d] = await Promise.all([get('project_items', 'sort', true), get('project_log', 'created_at', false), get('project_costs', 'spent_on', false), get('project_docs', 'created_at', false)]);
+  R.items = ok(i); R.log = ok(l); R.costs = ok(c); R.docs = ok(d);
+}
+async function rRefresh(){
+  const box = $('#renoSec');
+  try { await rLoad(); await rRender(); }
+  catch (e){ box.innerHTML = '<div class="empty">Could not load the renovation: ' + esc(errMsg(e)) + '</div>'; }
+}
+async function rUpload(file, blob){
+  const ext = blob ? 'jpg' : ((file.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || 'bin').toLowerCase();
+  const path = R.id + '/' + uid() + '.' + ext;
+  ok(await sb.storage.from('project-files').upload(path, blob || file, {contentType: blob ? 'image/jpeg' : (file.type || 'application/octet-stream')}));
+  return path;
+}
+const rItem = id => R.items.find(i => i.id === id);
+const rItemName = id => { const i = rItem(id); return i ? i.area + ': ' + i.title : ''; };
+const openIssues = id => R.log.filter(l => l.kind === 'issue' && !l.resolved_at && (!id || l.item_id === id));
+
+/* ---------- pieces ---------- */
+const bar = (pct, color) => '<div class="rbar" role="img" aria-label="' + pct + ' percent complete"><i style="width:' + pct + '%;background:' + (color || 'var(--accent)') + '"></i></div>';
+const statusBadge = s => '<span class="badge" style="background:' + R_STATUS[s].color + '">' + R_STATUS[s].label + '</span>';
+async function logList(list, showItem){
+  if (!list.length) return '<p class="hint">Nothing logged yet.</p>';
+  const rows = await Promise.all(list.map(async l => {
+    const urls = await Promise.all((l.photos || []).map(p => signed('project-files', p)));
+    const isIssue = l.kind === 'issue';
+    return '<li class="' + (l.kind === 'system' ? 'sys' : '') + (isIssue && !l.resolved_at ? ' iss' : '') + '">' +
+      '<div class="nt">' + (l.kind === 'system' ? '' : '<b>' + (isIssue ? (l.resolved_at ? '✓ Resolved issue' : '⚠ Open issue') : R_KIND[l.kind]) + '</b> ') + esc(l.body) + '</div>' +
+      (urls.length ? '<div class="photos">' + urls.map((u, i) => '<div class="ph"><img data-big src="' + esc(u) + '" alt="Progress photo ' + (i + 1) + '"></div>').join('') + '</div>' : '') +
+      '<div class="nm">' + (showItem && l.item_id ? '<a class="ilink" data-open="' + l.item_id + '">' + esc(rItemName(l.item_id)) + '</a> · ' : '') + (l.author_name ? esc(l.author_name) + ' · ' : '') + fmt(l.created_at) +
+      (l.resolved_at ? ' · resolved ' + fmt(l.resolved_at) + (l.resolved_by_name ? ' by ' + esc(l.resolved_by_name) : '') : '') +
+      (rAdmin() && isIssue ? ' · <a class="ilink" data-resolve="' + l.id + '">' + (l.resolved_at ? 'Reopen' : 'Mark resolved') + '</a>' : '') +
+      (rAdmin() && l.kind !== 'system' ? ' · <a class="ilink" data-dellog="' + l.id + '">Delete</a>' : '') + '</div></li>';
+  }));
+  return '<ul class="notes">' + rows.join('') + '</ul>';
+}
+function costTable(list, showItem){
+  if (!list.length) return '<p class="hint">No costs logged yet.</p>';
+  return '<ul class="rrows">' + list.map(c => '<li><div class="grow"><b>' + esc(c.description || R_COST[c.kind]) + '</b><div class="nm">' + R_COST[c.kind] + ' · ' + day(c.spent_on) +
+    (showItem && c.item_id ? ' · ' + esc(rItemName(c.item_id)) : '') + '</div></div><span class="amt">' + money(c.amount) + '</span>' +
+    (rAdmin() ? '<button class="x" data-delcost="' + c.id + '" aria-label="Delete this cost">✕</button>' : '') + '</li>').join('') + '</ul>';
+}
+async function docList(list, showItem){
+  if (!list.length) return '<p class="hint">No documents yet.</p>';
+  const urls = await Promise.all(list.map(d => signed('project-files', d.path)));   // signed first, so taps open right away on phones
+  return '<ul class="rrows">' + list.map((d, i) => '<li><div class="grow"><a class="ilink" target="_blank" rel="noopener" href="' + esc(urls[i]) + '">' + esc(d.title) + '</a><div class="nm">' + R_DOC[d.kind] + ' · ' + fmt(d.created_at) +
+    (showItem && d.item_id ? ' · ' + esc(rItemName(d.item_id)) : '') + '</div></div>' +
+    (rAdmin() ? '<button class="btn small ghost" data-archdoc="' + d.id + '">' + (d.archived_at ? 'Restore' : 'Archive') + '</button>' + (d.archived_at ? '<button class="btn small danger" data-deldoc="' + d.id + '">Delete forever</button>' : '') : '') + '</li>').join('') + '</ul>';
+}
+const costForm = () => !rAdmin() ? '' : '<div class="box rform"><div class="inline"><div><label class="f" for="cDesc">What was it for?</label><input id="cDesc" data-keep placeholder="e.g. Drywall, 40 sheets"></div>' +
+  '<div><label class="f" for="cKind">Type</label><select id="cKind" data-keep>' + opts(R_COST, 'materials') + '</select></div><div><label class="f" for="cAmt">Amount</label><input id="cAmt" data-keep inputmode="decimal" placeholder="$"></div>' +
+  '<div><label class="f" for="cDay">Date</label><input id="cDay" data-keep type="date" value="' + localDay() + '"></div><button class="btn" data-act="addCost">Add cost</button></div></div>';
+const docForm = () => !rAdmin() ? '' : '<div class="box rform"><div class="inline"><div><label class="f" for="dKind">Type</label><select id="dKind" data-keep>' + opts(R_DOC, 'estimate') + '</select></div>' +
+  '<div><label class="f" for="dTitle">Name (optional)</label><input id="dTitle" data-keep placeholder="Uses the file name if blank"></div>' +
+  '<label class="btn">Upload document<input type="file" data-docfile hidden></label></div><p class="hint">PDF, photo, Word or Excel, up to 25 MB.</p></div>';
+const entryForm = () => rAdmin()
+  ? '<div class="box rform"><div class="inline"><div style="flex:0 1 130px"><label class="f" for="eKind">Type</label><select id="eKind" data-keep><option value="note">Note</option><option value="issue">Issue</option></select></div>' +
+    '<div style="flex:3 1 220px"><label class="f" for="eText">What happened?</label><textarea id="eText" data-keep rows="2"></textarea></div></div><div class="photos" id="ePhotos"></div>' +
+    '<div class="inline" style="margin-top:8px"><label class="btn small">+ Add photos<input type="file" accept="image/*" multiple data-ephotos hidden></label><button class="btn small primary" data-act="addEntry">Add to log</button></div></div>'
+  : '<div class="addnote"><input id="eText" data-keep placeholder="Leave a comment or question…"><button class="btn" data-act="addEntry">Send</button></div>';
+
+/* ---------- main page ---------- */
+async function rRender(){
+  const box = $('#renoSec'), p = rProject();
+  const pick = R.projects.length > 1 ? '<select id="rPick" aria-label="Project">' + R.projects.map(x => '<option value="' + x.id + '"' + (x.id === R.id ? ' selected' : '') + '>' + esc(x.name) + (x.archived_at ? ' (archived)' : '') + '</option>').join('') + '</select>' : '';
+  const tools = rAdmin() ? '<button class="btn small ghost" data-act="newProject">+ New project</button>' : '';
+  if (!p){ box.innerHTML = '<div class="empty">No renovation projects yet.</div><p>' + tools + '</p>'; rWire(box, null); return; }
+
+  const live = R.items.filter(i => !i.archived_at), priced = live.filter(i => +i.quoted > 0);
+  const orig = sum(live.filter(i => !i.is_added), i => i.quoted), extra = sum(live.filter(i => i.is_added), i => i.quoted), quoted = orig + extra;
+  const pct = quoted ? Math.round(sum(priced, i => i.quoted * i.percent) / quoted) : (live.length ? Math.round(sum(live, i => i.percent) / live.length) : 0);
+  const spent = sum(R.costs, c => c.amount), iss = openIssues().filter(l => !l.item_id || (rItem(l.item_id) && !rItem(l.item_id).archived_at));
+  const by = Object.keys(R_COST).map(k => [k, sum(R.costs.filter(c => c.kind === k), c => c.amount)]).filter(x => x[1]);
+  const n = s => live.filter(i => i.status === s).length;
+
+  let body = '';
+  if (R.tab === 'items'){
+    const areas = [...new Set(live.map(i => i.area))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
+    body = (iss.length ? '<div class="rissues"><h3>Open issues</h3>' + await logList(iss, true) + '</div>' : '') + areas.map(a => {
+      const list = live.filter(i => i.area === a);
+      return '<h3 class="rarea">' + esc(a) + ' <small>' + money(sum(list, i => i.quoted)) + ' quoted</small></h3>' + list.map(i => {
+        const c = R.costs.filter(x => x.item_id === i.id), k = openIssues(i.id).length;
+        return '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:' + R_STATUS[i.status].color + '"><div class="bar"></div><div class="body"><div class="row1">' + statusBadge(i.status) + '<h3>' + esc(i.title) + '</h3></div>' +
+          '<div class="rprog">' + bar(i.percent, R_STATUS[i.status].color) + '<span>' + i.percent + '%</span></div>' +
+          '<div class="meta">Quoted ' + money(i.quoted) + (i.is_added ? ' · added work' : '') + (c.length ? ' · spent ' + money(sum(c, x => x.amount)) : '') + (k ? ' · <b class="badtxt">⚠ ' + k + (k === 1 ? ' open issue' : ' open issues') + '</b>' : '') + '</div></div></article>';
+      }).join('');
+    }).join('') + (live.length ? '' : '<div class="empty">No items yet.</div>') + (rAdmin() ? '<p><button class="btn primary" data-act="newItem">+ Add item</button></p>' : '');
+  } else if (R.tab === 'updates') body = '<p class="hint">Everything logged on this project, newest first.</p>' + entryForm() + await logList(R.log, true);
+  else if (R.tab === 'costs') body = '<p class="hint">Money actually spent. Costs for one item can be logged inside that item.</p>' + costForm() + costTable(R.costs, true);
+  else if (R.tab === 'docs') body = docForm() + await docList(R.docs.filter(d => !d.archived_at), true);
+  else {
+    const old = R.items.filter(i => i.archived_at), od = R.docs.filter(d => d.archived_at);
+    body = '<h3>Archived items</h3>' + (old.length ? old.map(i => '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:#7a8b99"><div class="bar"></div><div class="body"><div class="row1">' + statusBadge(i.status) + '<h3>' + esc(i.area + ': ' + i.title) + '</h3></div><div class="meta">Quoted ' + money(i.quoted) + '</div></div></article>').join('') : '<p class="hint">None.</p>') +
+      '<h3>Archived documents</h3>' + await docList(od, true);
+  }
+
+  const keep = rSnapshot(box);
+  box.innerHTML = '<div class="rhead"><div><h2>' + esc(p.name) + (p.archived_at ? ' <small>(archived)</small>' : '') + '</h2><p class="hint">' + esc(p.summary) + '</p></div><div class="inline">' + pick + (rAdmin() ? '<button class="btn small ghost" data-act="editProject">Edit project</button>' : '') + tools + '</div></div>' +
+    '<div class="rstats"><div class="rstat"><span>Overall progress</span><b>' + pct + '%</b>' + bar(pct) + '<small>' + n('done') + ' of ' + live.length + ' items done · ' + n('in_progress') + ' in progress' + (n('on_hold') ? ' · ' + n('on_hold') + ' on hold' : '') + '</small></div>' +
+    '<div class="rstat"><span>Quoted</span><b>' + money(quoted) + '</b><small>' + (extra ? money(orig) + ' original + ' + money(extra) + ' added work' : 'Original quote') + (live.some(i => i.quoted == null) ? ' · ' + live.filter(i => i.quoted == null).length + ' not priced yet' : '') + '</small></div>' +
+    '<div class="rstat"><span>Spent so far</span><b>' + money(spent) + '</b><small>' + (by.length ? by.map(x => R_COST[x[0]] + ' ' + money(x[1])).join(' · ') : 'No costs logged yet') + '</small></div>' +
+    '<div class="rstat"><span>Open issues</span><b class="' + (iss.length ? 'badtxt' : '') + '">' + iss.length + '</b><small>' + (R.log[0] ? 'Last update ' + ago(R.log[0].created_at) : 'No updates yet') + '</small></div></div>' +
+    (p.cost_note ? '<p class="rnote">' + esc(p.cost_note) + '</p>' : '') +
+    '<nav class="tabs rtabs">' + [['items', 'Work items', live.length], ['updates', 'Updates', null], ['costs', 'Costs', null], ['docs', 'Documents', R.docs.filter(d => !d.archived_at).length], ['archive', 'Archive', null]]
+      .map(t => '<button data-rtab="' + t[0] + '" class="' + (R.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] == null ? '' : ' <b>' + t[2] + '</b>') + '</button>').join('') + '</nav><div>' + body + '</div>' +
+    '<p class="hint rfoot">Overall progress is weighted by quoted price, so bigger jobs count for more.</p>';
+  rRestore(box, keep);
+  rWire(box, null);
+}
+
+/* Keep half-typed text when something else causes a redraw. */
+function rSnapshot(box){
+  const s = {};
+  box.querySelectorAll('[data-keep]').forEach(e => { s[e.id] = e.value; });
+  const d = $('details.redit', box); if (d) s._open = d.open;
+  return s;
+}
+function rRestore(box, s){
+  box.querySelectorAll('[data-keep]').forEach(e => { if (s[e.id] !== undefined) e.value = s[e.id]; });
+  const d = $('details.redit', box); if (d && s._open) d.open = true;
+}
+
+/* ---------- shared buttons (main page and item window) ---------- */
+function rWire(box, itemId){
+  const pending = box._pending = box._pending || [];
+  const redraw = async () => { await rRefresh(); if (itemId && $('#renoDlg').open) await rDrawItem(itemId); };
+  const drawPending = () => {
+    const g = $('#ePhotos', box); if (!g) return;
+    g.innerHTML = pending.map((x, i) => '<div class="ph"><img src="' + x.url + '" alt="Photo to add"><button data-unph="' + i + '" aria-label="Remove photo">✕</button></div>').join('');
+  };
+  drawPending();
+  box.onclick = rGuard(async e => {
+    const t = e.target, d = t.dataset, act = d.act;
+    if (d.big !== undefined){ $('#bigPhoto').src = t.src; $('#photoDlg').showModal(); return; }
+    if (d.unph !== undefined){ URL.revokeObjectURL(pending.splice(+d.unph, 1)[0].url); drawPending(); return; }
+    if (d.rtab){ R.tab = d.rtab; await rRender(); return; }
+    if (d.resolve){
+      const l = R.log.find(x => x.id === d.resolve);
+      changed(await sb.from('project_log').update({resolved_at: l.resolved_at ? null : now()}).eq('id', l.id).select('id')); await redraw(); return;
+    }
+    if (d.dellog){
+      const l = R.log.find(x => x.id === d.dellog);
+      if (!confirm('Permanently delete this entry' + (l.photos.length ? ' and its photos' : '') + '? This cannot be undone.')) return;
+      changed(await sb.from('project_log').delete().eq('id', l.id).select('id'));
+      if (l.photos.length) await sb.storage.from('project-files').remove(l.photos);
+      await redraw(); return;
+    }
+    if (d.delcost){
+      if (!confirm('Delete this cost? This cannot be undone.')) return;
+      changed(await sb.from('project_costs').delete().eq('id', d.delcost).select('id')); await redraw(); return;
+    }
+    if (d.archdoc){
+      const x = R.docs.find(y => y.id === d.archdoc);
+      changed(await sb.from('project_docs').update({archived_at: x.archived_at ? null : now()}).eq('id', x.id).select('id')); await redraw(); return;
+    }
+    if (d.deldoc){
+      const x = R.docs.find(y => y.id === d.deldoc);
+      if (!confirm('Permanently delete “' + x.title + '”? This cannot be undone.')) return;
+      changed(await sb.from('project_docs').delete().eq('id', x.id).select('id'));
+      await sb.storage.from('project-files').remove([x.path]); await redraw(); return;
+    }
+    if (act === 'addEntry'){
+      const txt = $('#eText', box).value.trim(), kind = rAdmin() ? $('#eKind', box).value : 'comment';
+      if (!txt && !pending.length){ toast('Type something first'); return; }
+      t.disabled = true;
+      const up = [];
+      try {
+        for (const x of pending) up.push(await rUpload(null, x.blob));
+        ok(await sb.from('project_log').insert({project_id:R.id, item_id:itemId, kind, body:txt, photos:up}));
+      } catch (err) { if (up.length) await sb.storage.from('project-files').remove(up); t.disabled = false; throw err; }
+      pending.splice(0).forEach(x => URL.revokeObjectURL(x.url)); $('#eText', box).value = '';
+      await redraw(); toast(kind === 'comment' ? 'Comment sent' : 'Added to the log'); return;
+    }
+    if (act === 'addCost'){
+      const amount = parseMoney($('#cAmt', box).value), spent_on = $('#cDay', box).value || localDay();
+      ok(await sb.from('project_costs').insert({project_id:R.id, item_id:itemId, kind:$('#cKind', box).value, description:$('#cDesc', box).value.trim(), amount, spent_on}));
+      $('#cAmt', box).value = ''; $('#cDesc', box).value = ''; await redraw(); toast('Cost added'); return;
+    }
+    if (act === 'newItem') return rItemForm();
+    if (act === 'newProject') return rProjectForm(null);
+    if (act === 'editProject') return rProjectForm(rProject());
+    const o = t.closest('[data-open]');
+    if (o) await rOpenItem(o.dataset.open);
+  });
+  box.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('article[data-open]')) rOpenItem(e.target.dataset.open); };
+  const pk = $('#rPick', box); if (pk) pk.onchange = () => { R.id = pk.value; R.tab = 'items'; rRefresh(); };
+  const ep = $('[data-ephotos]', box);
+  if (ep) ep.onchange = rGuard(async () => {
+    const files = [...ep.files]; ep.value = '';
+    for (const f of files){ try { const blob = await photoToBlob(f); pending.push({blob, url:URL.createObjectURL(blob)}); } catch (err) { toast('Could not read ' + f.name); } }
+    drawPending();
+  });
+  const df = $('[data-docfile]', box);
+  if (df) df.onchange = rGuard(async () => {
+    const f = df.files[0]; if (!f) return; df.value = '';
+    if (f.size > 25 * 1024 * 1024) throw new Error('That file is over 25 MB');
+    toast('Uploading…');
+    const path = await rUpload(f);
+    const r = await sb.from('project_docs').insert({project_id:R.id, item_id:itemId, title:$('#dTitle', box).value.trim() || f.name, kind:$('#dKind', box).value, path, size:f.size});
+    if (r.error){ await sb.storage.from('project-files').remove([path]); throw r.error; }
+    $('#dTitle', box).value = ''; await redraw(); toast('Document uploaded');
+  });
+}
+
+/* ---------- one item ---------- */
+async function rOpenItem(id){
+  const dlg = $('#renoDlg'); dlg.innerHTML = ''; dlg._pending = [];
+  await rDrawItem(id);
+  if (!dlg.open) dlg.showModal();
+}
+async function rDrawItem(id){
+  const dlg = $('#renoDlg'), i = rItem(id); if (!i){ dlg.close(); return; }
+  const log = R.log.filter(l => l.item_id === id), costs = R.costs.filter(c => c.item_id === id), docs = R.docs.filter(d => d.item_id === id && !d.archived_at);
+  const logHtml = await logList(log), docHtml = await docList(docs), spent = sum(costs, c => c.amount), keep = rSnapshot(dlg);
+  dlg.innerHTML = '<div class="dlgform"><div class="dhead"><div><h2>' + esc(i.title) + '</h2><span class="meta">' + esc(i.area) + (i.is_added ? ' · added work' : '') + (i.archived_at ? ' · archived' : '') + '</span></div><button class="x" data-close aria-label="Close">✕</button></div>' +
+    (i.scope ? '<p>' + esc(i.scope) + '</p>' : '') +
+    (rAdmin() ? '<div class="inline"><div><label class="f" for="iStatus">Status</label><select id="iStatus">' + opts(R_STATUS, i.status) + '</select></div>' +
+      '<div style="flex:2 1 220px"><label class="f" for="iPct">Percent complete: <span id="iPctN">' + i.percent + '%</span></label><input id="iPct" type="range" min="0" max="100" step="5" value="' + i.percent + '"></div></div>'
+      : '<div class="rprog">' + statusBadge(i.status) + bar(i.percent, R_STATUS[i.status].color) + '<span>' + i.percent + '%</span></div>') +
+    '<p class="rmoney"><span>Quoted <b>' + money(i.quoted) + '</b></span><span>Spent <b>' + money(spent) + '</b></span></p>' +
+    '<h3>Notes and issues</h3>' + entryForm() + logHtml +
+    '<h3>Costs</h3>' + costForm() + costTable(costs) + '<h3>Documents</h3>' + docForm() + docHtml +
+    (rAdmin() ? '<details class="redit"><summary>Edit item details</summary>' + rItemFields(i) + '<p><button class="btn primary small" data-act="saveItem">Save details</button></p></details>' +
+      '<div class="foot"><button class="btn" id="iArch">' + (i.archived_at ? '↩ Restore' : 'Archive item') + '</button>' + (i.archived_at ? '<button class="btn danger" id="iDel">Delete forever</button>' : '') + '<span class="grow"></span><button class="btn ghost" data-close>Close</button></div>' : '') + '</div>';
+  rRestore(dlg, keep);
+  rWire(dlg, id);
+  dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = e => { e.stopPropagation(); dlg.close(); });
+  if (!rAdmin()) return;
+  const save = async (patch, msg) => { changed(await sb.from('project_items').update(patch).eq('id', id).select('id')); await rRefresh(); await rDrawItem(id); toast(msg); };
+  $('#iStatus', dlg).onchange = rGuard(async e => { const s = e.target.value; await save(s === 'in_progress' && i.percent === 100 ? {status:s, percent:90} : {status:s}, 'Status saved'); });
+  $('#iPct', dlg).oninput = e => { $('#iPctN', dlg).textContent = e.target.value + '%'; };
+  $('#iPct', dlg).onchange = rGuard(async e => {
+    const v = +e.target.value;
+    await save({percent:v, status: v === 100 ? 'done' : (v > 0 && i.status !== 'on_hold' ? 'in_progress' : (v === 0 && i.status === 'done' ? 'not_started' : i.status))}, 'Progress saved');
+  });
+  $('[data-act=saveItem]', dlg).onclick = rGuard(async e => { e.stopPropagation(); const v = rReadItem(dlg); dlg.querySelectorAll('.redit [data-keep]').forEach(x => x.removeAttribute('data-keep')); await save(v, 'Details saved'); });
+  $('#iArch', dlg).onclick = rGuard(async e => { e.stopPropagation(); await save({archived_at: i.archived_at ? null : now()}, i.archived_at ? 'Restored' : 'Moved to archive'); dlg.close(); });
+  const del = $('#iDel', dlg);
+  if (del) del.onclick = rGuard(async e => {
+    e.stopPropagation();
+    if (!confirm('Permanently delete “' + i.title + '” with its notes and photos? Its costs and documents stay with the project. This cannot be undone.')) return;
+    const photos = log.flatMap(l => l.photos || []);
+    changed(await sb.from('project_items').delete().eq('id', id).select('id'));
+    if (photos.length) await sb.storage.from('project-files').remove(photos);
+    dlg.close(); await rRefresh(); toast('Deleted');
+  });
+}
+const rItemFields = i => '<label class="f" for="nTitle">Item</label><input id="nTitle" data-keep maxlength="140" value="' + esc(i.title) + '" placeholder="e.g. Sound wall">' +
+  '<div class="inline"><div><label class="f" for="nArea">Area</label><input id="nArea" data-keep list="rAreas" value="' + esc(i.area) + '"><datalist id="rAreas">' + [...new Set(R.items.map(x => x.area))].map(a => '<option value="' + esc(a) + '">').join('') + '</datalist></div>' +
+  '<div><label class="f" for="nQuote">Quoted price</label><input id="nQuote" data-keep inputmode="decimal" value="' + (i.quoted == null ? '' : i.quoted) + '" placeholder="Blank if not priced yet"></div>' +
+  '<div><label class="f" for="nAdded">Part of</label><select id="nAdded" data-keep><option value="">Original quote</option><option value="1"' + (i.is_added ? ' selected' : '') + '>Added work</option></select></div></div>' +
+  '<label class="f" for="nScope">What the work includes</label><textarea id="nScope" data-keep rows="3">' + esc(i.scope) + '</textarea>';
+function rReadItem(box){
+  const title = $('#nTitle', box).value.trim(); if (!title) throw new Error('Give the item a name');
+  const quoted = parseMoney($('#nQuote', box).value, true); if (quoted < 0) throw new Error('A quoted price can’t be negative');
+  return {title, quoted, area:$('#nArea', box).value.trim() || 'General', is_added:!!$('#nAdded', box).value, scope:$('#nScope', box).value.trim()};
+}
+function rFormDlg(title, fields, saveLabel, onSave, extra){
+  const dlg = $('#renoDlg'); dlg._pending = []; dlg.onclick = null; dlg.onkeydown = null;
+  dlg.innerHTML = '<div class="dlgform"><div class="dhead"><h2>' + title + '</h2><button class="x" data-close aria-label="Close">✕</button></div>' + fields +
+    '<div class="foot">' + (extra || '') + '<span class="grow"></span><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="fSave">' + saveLabel + '</button></div></div>';
+  dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+  $('#fSave', dlg).onclick = rGuard(async () => { await onSave(dlg); dlg.close(); await rRefresh(); toast('Saved'); });
+  dlg.showModal(); return dlg;
+}
+function rItemForm(){
+  rFormDlg('Add an item', rItemFields({title:'', area:'', quoted:null, is_added:true, scope:''}), 'Add item', async dlg => {
+    ok(await sb.from('project_items').insert({...rReadItem(dlg), project_id:R.id, sort:Math.max(0, ...R.items.map(i => i.sort)) + 10}));
+  });
+}
+function rProjectForm(p){
+  const x = p || {name:'', summary:'', cost_note:''};
+  const dlg = rFormDlg(p ? 'Edit project' : 'New project', '<label class="f" for="pName">Name</label><input id="pName" value="' + esc(x.name) + '"><label class="f" for="pSum">Summary</label><textarea id="pSum" rows="2">' + esc(x.summary) + '</textarea>' +
+    '<label class="f" for="pNote">Note about the costs (what is and isn’t included)</label><textarea id="pNote" rows="3">' + esc(x.cost_note) + '</textarea>', p ? 'Save' : 'Create project', async d => {
+    const v = {name:$('#pName', d).value.trim(), summary:$('#pSum', d).value.trim(), cost_note:$('#pNote', d).value.trim()};
+    if (!v.name) throw new Error('Give the project a name');
+    if (p) changed(await sb.from('projects').update(v).eq('id', p.id).select('id'));
+    else { R.id = ok(await sb.from('projects').insert({...v, theater_id:cur.id}).select('id'))[0].id; R.tab = 'items'; }
+  }, p ? '<button class="btn" id="pArch">' + (p.archived_at ? '↩ Restore project' : 'Archive project') + '</button>' : '');
+  if (p) $('#pArch', dlg).onclick = rGuard(async () => { changed(await sb.from('projects').update({archived_at: p.archived_at ? null : now()}).eq('id', p.id).select('id')); dlg.close(); await rRefresh(); });
+}

@@ -108,6 +108,28 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 @media (prefers-color-scheme:dark){.stat .good{color:#81c784}.stat .wait{color:#f0b429}.stat .bad{color:#ef9a9a}}
 .card .actions{flex-direction:column;justify-content:center;gap:6px}
 @media (max-width:560px){.card{flex-wrap:wrap}.card .bar{width:100%;height:5px}.card .actions{flex-direction:row;width:100%;padding:0 14px 12px;justify-content:flex-start}}
+.secs{display:flex;gap:4px;margin-top:4px}
+.secs button{background:none;border:1px solid transparent;border-radius:99px;padding:3px 11px;margin-left:-1px;font:inherit;font-size:14px;color:var(--mute);cursor:pointer}
+.secs button:hover{border-color:var(--line)}
+.secs button.on{background:var(--card);border-color:var(--line);color:var(--ink);font-weight:600}
+.ro #saveBtn,.ro .addnote,.ro #pinBtn,.ro #pinRm,.ro .ph button,.ro label.btn{display:none}.ro #pinPrev{pointer-events:none}
+#renoSec h2{margin:0;font-size:22px}#renoSec h3,#renoDlg h3{margin:20px 0 8px;font-size:17px}
+#renoSec .card{margin-bottom:8px}#renoSec .card h3{margin:0;white-space:normal}#renoSec .card .row1{flex-wrap:wrap}
+.rhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin:10px 0}.rhead>div:first-child{flex:1 1 320px}.rhead .inline{align-items:center;align-content:flex-start}.rhead select{width:auto}
+.rstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.rstat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.rstat span,.rstat small,.rarea small{color:var(--mute);font-size:14px;font-weight:400}.rstat b{font-size:26px;line-height:1.2}
+.rbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;flex:1}.rbar i{display:block;height:100%;border-radius:99px}
+.rstat .rbar{flex:none;margin:3px 0}
+.rprog{display:flex;align-items:center;gap:10px;margin:8px 0 4px;font-size:14px}
+.rnote{border-left:3px solid var(--line);padding:2px 0 2px 12px;color:var(--mute);font-size:14px;margin:14px 0}
+.rtabs{overflow-x:auto;margin-top:14px}.rtabs button{white-space:nowrap}
+.rmoney{display:flex;flex-wrap:wrap;gap:4px 22px;margin:12px 0 0}
+.rrows{list-style:none;margin:8px 0;padding:0}.rrows li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.rrows .grow{min-width:0;overflow-wrap:anywhere}.amt{font-weight:600;font-variant-numeric:tabular-nums}
+.ilink{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.badtxt{color:#c62828}@media (prefers-color-scheme:dark){.badtxt{color:#ef9a9a}}
+ul.notes li.iss{border-color:#c62828;border-left-width:4px}
+.redit{margin-top:20px}.redit summary{cursor:pointer;font-weight:600}#renoDlg input[type=range]{padding:0;accent-color:var(--accent)}.rform{margin-top:8px}.rfoot{margin-top:22px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -136,7 +158,7 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 
 <div class="wrap" id="appView" hidden>
   <header class="top">
-    <div class="brand"><img id="theaterLogo" class="logo" alt="" width="52" height="52" hidden><div><h1 id="theaterName">Theater</h1><span>Maintenance Log</span></div></div>
+    <div class="brand"><img id="theaterLogo" class="logo" alt="" width="52" height="52" hidden><div><h1 id="theaterName">Theater</h1><span id="oneSec">Maintenance Log</span><nav class="secs" id="secs" hidden><button data-sec="maint">Maintenance Log</button><button data-sec="reno">Renovation</button></nav></div></div>
     <div class="who">
       <select id="theaterSel" hidden title="Switch theater"></select>
       <button class="btn small" id="adminBtn" hidden>Admin</button>
@@ -144,6 +166,7 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
       <button class="btn primary" id="newBtn">+ New ticket</button>
     </div>
   </header>
+  <div id="maintSec">
   <nav class="tabs">
     <button data-view="open" class="on">Open <b id="cOpen">0</b></button>
     <button data-view="fixed">Archive <b id="cFixed">0</b></button>
@@ -166,10 +189,13 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
       <button class="btn small" id="exportBtn">Export backup (JSON)</button>
     </div>
   </details>
+  </div>
+  <section id="renoSec" hidden></section>
 </div>
 
 <dialog id="ticketDlg"></dialog>
 <dialog id="pinDlg" class="wide"></dialog>
+<dialog id="renoDlg"></dialog>
 <dialog id="adminDlg" class="wide"></dialog>
 <dialog id="pwDlg"></dialog>
 <dialog id="photoDlg"><img id="bigPhoto" alt="Photo"></dialog>
@@ -177,6 +203,7 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="renovation.js?v=1"></script>
 <script>
 'use strict';
 /* ============================== CONFIG ============================== */
@@ -368,8 +395,7 @@ async function enter(){
   cur = theaters.find(t => t.id === saved) || theaters[0];
   show('#adminBtn', me.role === 'admin');
   screen('#appView');
-  renderHeader();
-  await loadAll();
+  await showSection(me.role === 'owner' ? 'reno' : 'maint');
 }
 
 async function loadTheaters(){
@@ -379,12 +405,25 @@ async function loadTheaters(){
   if (cur) cur = theaters.find(t => t.id === cur.id) || theaters[0];
 }
 
+/* Renovation is for admins and the theater's owner only; the database refuses everyone else. */
+let sec = 'maint';
+const canReno = () => me.role === 'admin' || me.role === 'owner';
+async function showSection(name){
+  sec = canReno() ? name : 'maint';
+  show('#secs', canReno()); show('#oneSec', !canReno());
+  document.querySelectorAll('#secs button').forEach(b => { b.classList.toggle('on', b.dataset.sec === sec); b.setAttribute('aria-pressed', b.dataset.sec === sec); });
+  show('#maintSec', sec === 'maint'); show('#renoSec', sec === 'reno');
+  show('#newBtn', sec === 'maint' && me.role !== 'owner');
+  renderHeader();
+  if (sec === 'reno'){ $('#renoSec').innerHTML = '<div class="empty">Loading…</div>'; await rRefresh(); } else await loadAll();
+}
+
 function renderHeader(){
   const logo = $('#theaterLogo');
   logo.hidden = !cur.logo;
   if (cur.logo) logo.src = cur.logo; else logo.removeAttribute('src');
   $('#theaterName').textContent = cur.name;
-  document.title = cur.name + ' — Maintenance Log';
+  document.title = cur.name + (sec === 'reno' ? ' — Renovation' : ' — Maintenance Log');
   const sel = $('#theaterSel');
   sel.hidden = !(me.role === 'admin' && theaters.length > 1);
   sel.innerHTML = theaters.map(t => '<option value="' + t.id + '"' + (t.id === cur.id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
@@ -403,7 +442,9 @@ $('#forgot').onclick = async () => {
   const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.href.split('#')[0]});
   $('#lErr').textContent = error ? error.message : 'If that email has a login, a reset link is on its way.';
 };
-async function signOut(){ await sb.auth.signOut(); me = null; cur = null; tickets = []; urlCache.clear(); screen('#loginView'); }
+async function signOut(){ await sb.auth.signOut(); me = null; cur = null; tickets = []; urlCache.clear();
+  Object.assign(R, {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'}); $('#renoSec').innerHTML = ''; $('#renoDlg').innerHTML = '';
+  screen('#loginView'); }
 $('#outBtn').onclick = signOut; $('#noAccessOut').onclick = signOut;
 
 function askNewPassword(){
@@ -482,7 +523,7 @@ function card(t){
 function render(){
   $('#cOpen').textContent = tickets.filter(t => t.status === 'open').length;
   $('#cFixed').textContent = tickets.filter(t => t.status === 'fixed').length;
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  document.querySelectorAll('#maintSec .tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   $('#fSort').hidden = view === 'fixed';
   const list = visible();
   $('#list').innerHTML = list.length ? list.map(card).join('') :
@@ -680,13 +721,15 @@ async function openTicket(id){
   if (dl) dl.onclick = guard(async () => { if (confirm('Permanently delete this ticket and its photos? This cannot be undone.')){ await api.deleteTicket(d); await loadAll(); toast('Deleted'); dlg.close(); } });
   dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
   dlg.addEventListener('close', () => { if (added.size) sb.storage.from('photos').remove([...added]); }, {once:true});
+  dlg.classList.toggle('ro', me.role === 'owner');
+  if (me.role === 'owner') dlg.querySelectorAll('input,select,textarea').forEach(e => { e.disabled = true; });
   dlg.showModal();
   if (isNew) g('#fTitle').focus();
 }
 
 /* ============================== ADMIN PANEL ============================== */
-/* Staff add and edit tickets; managers also fix and reopen; general managers also assign. See canFix/canAssign. */
-const THEATER_ROLES = {general_manager:'General manager', manager:'Manager', staff:'Staff'};
+/* Owners view everything at their theater and comment on renovations. Staff add and edit tickets; managers also fix and reopen; general managers also assign. See canFix/canAssign. */
+const THEATER_ROLES = {owner:'Theater owner', general_manager:'General manager', manager:'Manager', staff:'Staff'};
 const roleOptions = sel => Object.entries(THEATER_ROLES).map(([v, n]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + n + '</option>').join('');
 async function openAdmin(){
   const dlg = $('#adminDlg');
@@ -728,7 +771,7 @@ async function openAdmin(){
       '<div><label class="f">Role</label><select id="nuRole">' + roleOptions('staff') + '<option value="admin">Admin</option></select></div>' +
       '<div><label class="f">Theater</label><select id="nuTheater">' + theaters.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div>' +
       '<div><button class="btn primary" data-act="addUser">Create login</button></div></div>' +
-      '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own.</p></div></div></div>';
+      '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own. A theater owner sees everything at their theater, including renovation costs, but can only leave comments.</p></div></div></div>';
 
     dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
     dlg.querySelectorAll('[data-role-for]').forEach(sel => {
@@ -804,9 +847,10 @@ $('#refreshBtn').onclick = async () => { await loadAll(); toast('Refreshed'); };
 $('#theaterSel').onchange = async e => {
   cur = theaters.find(t => t.id === e.target.value) || cur;
   try { localStorage.setItem('brt-theater', cur.id); } catch (err) {}
-  urlCache.clear(); renderHeader(); await loadAll();
+  urlCache.clear(); R.id = null; await showSection(sec);
 };
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+document.querySelectorAll('#secs button').forEach(b => b.onclick = () => showSection(b.dataset.sec));
+document.querySelectorAll('#maintSec .tabs button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
 $('#q').oninput = e => { F.q = e.target.value.trim(); render(); };
 $('#fSort').onchange = e => { F.sort = e.target.value; render(); };
 $('#fPrioF').innerHTML = '<option value="all">All priorities</option>' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('');
