@@ -100,6 +100,7 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 .tbl th{color:var(--mute);font-weight:600}
 .box{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
 .box h4{margin:0 0 6px}
+@media (max-width:560px){.tbl tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.tbl tr:first-child{display:none}.tbl td{border:0;padding:2px 0}.tbl td:empty{display:none}.tbl td select{width:auto}}
 .inline{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .inline>div{flex:1 1 150px}
 .stat{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13.5px;color:var(--mute)}
@@ -681,6 +682,9 @@ async function openTicket(id){
 }
 
 /* ============================== ADMIN PANEL ============================== */
+/* Theater roles all have the same access today; only 'admin' has more (see is_admin() in the database). */
+const THEATER_ROLES = {general_manager:'General manager', manager:'Manager', staff:'Staff'};
+const roleOptions = sel => Object.entries(THEATER_ROLES).map(([v, n]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + n + '</option>').join('');
 async function openAdmin(){
   const dlg = $('#adminDlg');
   const setLogo = async (box, logo) => {   // updates in place, so unsaved name/area edits stay
@@ -710,19 +714,31 @@ async function openAdmin(){
       '<div><button class="btn primary" data-act="addTheater">Add theater</button></div></div></div></div>' +
 
       '<div class="sec"><h3>Logins</h3><table class="tbl"><tr><th>Name</th><th>Email</th><th>Role</th><th>Theater</th><th></th></tr>' +
-      (profs || []).map(p => '<tr><td>' + esc(p.display_name || '') + '</td><td>' + esc(p.email || '') + '</td><td>' + p.role + '</td><td>' + (p.role === 'admin' ? 'All' : esc(tname(p.theater_id))) + '</td><td>' +
+      (profs || []).map(p => '<tr><td>' + esc(p.display_name || '') + '</td><td>' + esc(p.email || '') + '</td><td>' +
+        (p.role === 'admin' ? 'Admin' : '<select data-role-for="' + p.user_id + '" aria-label="Role for ' + esc(p.display_name || p.email || '') + '">' + roleOptions(p.role) + '</select>') + '</td><td>' + (p.role === 'admin' ? 'All' : esc(tname(p.theater_id))) + '</td><td>' +
         (p.user_id === me.user_id ? '<small>(you)</small>' : '<button class="btn small danger" data-act="rmUser" data-uid="' + p.user_id + '">Remove access</button>') + '</td></tr>').join('') +
       '</table>' +
       '<div class="box" style="margin-top:12px"><h4>Add a login</h4><div class="inline">' +
       '<div><label class="f">Email</label><input id="nuEmail" type="email"></div>' +
       '<div><label class="f">Display name</label><input id="nuName"></div>' +
       '<div><label class="f">Temporary password</label><input id="nuPass" type="text" placeholder="8+ characters"></div>' +
-      '<div><label class="f">Role</label><select id="nuRole"><option value="theater">Theater login</option><option value="admin">Admin</option></select></div>' +
+      '<div><label class="f">Role</label><select id="nuRole">' + roleOptions('staff') + '<option value="admin">Admin</option></select></div>' +
       '<div><label class="f">Theater</label><select id="nuTheater">' + theaters.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div>' +
       '<div><button class="btn primary" data-act="addUser">Create login</button></div></div>' +
       '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own.</p></div></div></div>';
 
     dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    dlg.querySelectorAll('[data-role-for]').forEach(sel => {
+      let was = sel.value;
+      sel.onchange = async () => {
+        try {
+          const {data, error} = await sb.from('profiles').update({role:sel.value}).eq('user_id', sel.dataset.roleFor).select('user_id');
+          if (error) throw error;
+          if (!data || !data.length) throw new Error('that login was not found');
+          was = sel.value; toast('Role changed to ' + THEATER_ROLES[was]);
+        } catch (err) { sel.value = was; toast('Role not changed: ' + errMsg(err)); }
+      };
+    });
     dlg.querySelectorAll('[data-logo]').forEach(inp => inp.onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       const box = e.target.closest('.box'); e.target.value = '';
