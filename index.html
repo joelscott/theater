@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Theater Maintenance Log</title>
+<style>
+
+:root{--bg:#f5f2ec;--ink:#201d1a;--mute:#6f675d;--card:#fff;--line:#e0d9cc;--accent:#8c1c13;--field:#fbfaf7}
+@media (prefers-color-scheme:dark){:root{--bg:#171513;--ink:#efe9df;--mute:#a39a8c;--card:#221f1c;--line:#38332d;--accent:#c9473d;--field:#1b1917}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 10px}
+.brand h1{margin:0;font-size:21px;letter-spacing:.2px}
+.brand span{color:var(--mute);font-size:14px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:10px;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ghost{background:transparent}
+.btn.danger{color:#c62828;border-color:#c62828;background:transparent}
+.btn.small{padding:6px 10px;font-size:14px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:inherit;color:var(--mute);cursor:pointer}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tabs b{background:var(--line);border-radius:99px;padding:1px 8px;font-size:13px;margin-left:4px;color:var(--ink)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:9px;padding:9px 11px;width:100%}
+.filters input{flex:1 1 200px;width:auto}
+.filters select{flex:0 1 auto;width:auto}
+#list{display:flex;flex-direction:column;gap:10px}
+.card{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
+.card:hover{border-color:var(--mute)}
+.card .bar{width:6px;background:var(--pc);flex:none}
+.card .body{flex:1;padding:12px 14px;min-width:0}
+.card .row1{display:flex;align-items:center;gap:8px}
+.card h3{margin:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{color:#fff;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;flex:none}
+.meta{color:var(--mute);font-size:14px;margin-top:3px}
+.desc{margin:6px 0 0;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .actions{display:flex;align-items:center;padding:0 12px}
+.empty{text-align:center;color:var(--mute);padding:40px 10px;border:1px dashed var(--line);border-radius:12px}
+details.tools{margin-top:30px;color:var(--mute);font-size:14px}
+details.tools summary{cursor:pointer}
+details.tools .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--card);color:var(--ink);width:min(720px,96vw);max-height:92vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog.wide{width:min(1100px,98vw)}
+.dlgform{padding:18px}
+.dhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.dhead h2{margin:0;font-size:20px}
+.x{background:none;border:0;font-size:22px;color:var(--mute);cursor:pointer;padding:4px 8px}
+label.f{display:block;margin:12px 0 4px;font-size:14px;font-weight:600;color:var(--mute)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.grow{flex:1}
+.photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.ph{position:relative;width:92px;height:92px;border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.ph button{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:99px;width:22px;height:22px;cursor:pointer;line-height:1}
+.pinbox{border:1px dashed var(--line);border-radius:10px;padding:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pinprev{position:relative;width:240px;max-width:100%;cursor:pointer;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.pinprev img{display:block;width:100%}
+.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:none;line-height:0;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.pinprev .pin svg{width:18px;height:24px}
+.stage{position:relative;touch-action:none;user-select:none;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:crosshair}
+.stage img{display:block;width:100%;pointer-events:none}
+.pinbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pinbar select{width:auto}
+.hint{color:var(--mute);font-size:14px;margin:8px 0}
+ul.notes{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.notes li{background:var(--field);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
+.nt{white-space:pre-wrap}
+.nm{font-size:12.5px;color:var(--mute);margin-top:2px}
+.addnote{display:flex;gap:8px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99;max-width:90vw}
+#toast.on{opacity:1}
+#photoDlg{width:auto;background:transparent;border:0;overflow:visible}
+#photoDlg img{max-width:94vw;max-height:88vh;display:block;border-radius:8px;cursor:zoom-out}
+
+
+.auth{max-width:380px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.auth h1{margin:0 0 4px;font-size:22px}
+.auth p{color:var(--mute);margin:0 0 8px;font-size:14px}
+.auth .btn{width:100%;margin-top:16px}
+.auth a{color:var(--mute);font-size:14px;cursor:pointer;text-decoration:underline;display:inline-block;margin-top:12px}
+.err{color:#c62828;font-size:14px;margin-top:10px;min-height:1em}
+.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.who select{width:auto;max-width:180px}
+.who small{color:var(--mute)}
+.sec{margin-top:22px}
+.sec h3{margin:0 0 8px;font-size:16px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{color:var(--mute);font-weight:600}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.box h4{margin:0 0 6px}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.inline>div{flex:1 1 150px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="setup" class="auth" hidden>
+  <h1>Setup needed</h1>
+  <p>Open <b>config.js</b> and paste in the Supabase project URL and anon key, then reload.</p>
+</div>
+
+<form id="loginView" class="auth" hidden>
+  <h1>Theater Maintenance Log</h1>
+  <p>Sign in with your theater login.</p>
+  <label class="f" for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required>
+  <label class="f" for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required>
+  <button class="btn primary" type="submit">Sign in</button>
+  <div class="err" id="lErr"></div>
+  <a id="forgot">Forgot password?</a>
+</form>
+
+<div id="noAccess" class="auth" hidden>
+  <h1>No access yet</h1>
+  <p>You are signed in, but this login is not attached to a theater. Ask the administrator to add you.</p>
+  <button class="btn" id="noAccessOut">Sign out</button>
+</div>
+
+<div class="wrap" id="appView" hidden>
+  <header class="top">
+    <div class="brand"><h1 id="theaterName">Theater</h1><span>Maintenance Log</span></div>
+    <div class="who">
+      <select id="theaterSel" hidden title="Switch theater"></select>
+      <button class="btn small" id="adminBtn" hidden>Admin</button>
+      <button class="btn small ghost" id="outBtn">Sign out</button>
+      <button class="btn primary" id="newBtn">+ New ticket</button>
+    </div>
+  </header>
+  <nav class="tabs">
+    <button data-view="open" class="on">Open <b id="cOpen">0</b></button>
+    <button data-view="fixed">Archive <b id="cFixed">0</b></button>
+  </nav>
+  <section class="filters">
+    <input id="q" type="search" placeholder="Search tickets…">
+    <select id="fPrioF"></select>
+    <select id="fSort">
+      <option value="priority">Sort: priority</option>
+      <option value="newest">Sort: newest</option>
+      <option value="oldest">Sort: oldest</option>
+      <option value="area">Sort: area</option>
+    </select>
+    <button class="btn" id="refreshBtn" title="Reload tickets">↻</button>
+  </section>
+  <main id="list"></main>
+  <details class="tools">
+    <summary>Tools</summary>
+    <div class="row">
+      <button class="btn small" id="exportBtn">Export backup (JSON)</button>
+    </div>
+  </details>
+</div>
+
+<dialog id="ticketDlg"></dialog>
+<dialog id="pinDlg" class="wide"></dialog>
+<dialog id="adminDlg" class="wide"></dialog>
+<dialog id="pwDlg"></dialog>
+<dialog id="photoDlg"><img id="bigPhoto" alt="Photo"></dialog>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+/* ============================== CONFIG ============================== */
+const PRIORITIES = [
+  {id:'urgent', label:'Urgent', color:'#c62828', rank:0},
+  {id:'high',   label:'High',   color:'#ef6c00', rank:1},
+  {id:'normal', label:'Normal', color:'#1e88e5', rank:2},
+  {id:'low',    label:'Low',    color:'#7a8b99', rank:3}
+];
+const FLOORS = [{id:1,label:'Floor 1 (main)'},{id:2,label:'Floor 2 (projection)'}];
+const DEFAULT_AREAS = ['Lobby','Concessions','Box office','Restrooms','Projection booth','Exterior / alley','Roof','Mechanical / utility','Other'];
+
+/* ============================== HELPERS ============================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16); });
+const now = () => new Date().toISOString();
+const prio = id => PRIORITIES.find(p => p.id === id) || PRIORITIES[2];
+const fmt = iso => new Date(iso).toLocaleString([], {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'});
+function ago(iso){
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return 'just now';
+  const m = s / 60; if (m < 60) return Math.floor(m) + ' min ago';
+  const h = m / 60; if (h < 24) return Math.floor(h) + ' hr ago';
+  const d = Math.floor(h / 24); if (d < 30) return d + (d === 1 ? ' day ago' : ' days ago');
+  return new Date(iso).toLocaleDateString();
+}
+let toastTimer;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2800); }
+const userNotes = t => t.notes.filter(n => !n.system);
+const show = (id, on) => { $(id).hidden = !on; };
+function pinSVG(color){
+  return '<svg viewBox="0 0 24 32" width="28" height="37" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="' + color + '" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>';
+}
+function photoToBlob(file, max = 1400, q = 0.8){
+  return (async () => {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', q));
+  })();
+}
+const errMsg = e => (e && (e.message || e.error_description)) || String(e);
+
+/* ============================== SUPABASE ============================== */
+const CFG = window.BRT_CONFIG || {};
+let sb = null;
+let me = null;          // {user_id, email, display_name, role, theater_id}
+let theaters = [];      // theaters this user can see
+let cur = null;         // current theater {id, name, areas}
+let tickets = [];
+let view = 'open';
+const F = {q:'', prio:'all', sort:'priority'};
+
+const urlCache = new Map();
+async function signed(bucket, path){
+  const k = bucket + '/' + path, hit = urlCache.get(k);
+  if (hit && hit.exp > Date.now()) return hit.url;
+  const {data, error} = await sb.storage.from(bucket).createSignedUrl(path, 3600);
+  if (error) return '';
+  urlCache.set(k, {url:data.signedUrl, exp:Date.now() + 3300e3});
+  return data.signedUrl;
+}
+
+const fromRow = r => ({id:r.id, theaterId:r.theater_id, title:r.title, description:r.description, priority:r.priority, area:r.area,
+  reportedBy:r.reported_by, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, fixedAt:r.fixed_at,
+  notes:r.notes || [], photos:r.photos || [], pin:r.pin || null});
+const toRow = t => ({id:t.id, theater_id:t.theaterId, title:t.title, description:t.description, priority:t.priority, area:t.area,
+  reported_by:t.reportedBy, status:t.status, created_at:t.createdAt, updated_at:t.updatedAt, fixed_at:t.fixedAt,
+  notes:t.notes, photos:t.photos, pin:t.pin});
+
+const api = {
+  async listTickets(){
+    const {data, error} = await sb.from('tickets').select('*').eq('theater_id', cur.id).order('created_at');
+    if (error) throw error; return data.map(fromRow);
+  },
+  async saveTicket(t){ const {error} = await sb.from('tickets').upsert(toRow(t)); if (error) throw error; },
+  async deleteTicket(t){
+    if (t.photos.length) await sb.storage.from('photos').remove(t.photos);
+    const {error} = await sb.from('tickets').delete().eq('id', t.id); if (error) throw error;
+  },
+  async getPlanPath(floor){
+    const {data} = await sb.from('plans').select('path').eq('theater_id', cur.id).eq('floor', floor).maybeSingle();
+    return data ? data.path : null;
+  },
+  async setPlan(theaterId, floor, file){
+    const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const path = theaterId + '/floor' + floor + '-' + Date.now() + '.' + ext;
+    const up = await sb.storage.from('plans').upload(path, file, {contentType:file.type || 'image/png'});
+    if (up.error) throw up.error;
+    const old = await sb.from('plans').select('path').eq('theater_id', theaterId).eq('floor', floor).maybeSingle();
+    const {error} = await sb.from('plans').upsert({theater_id:theaterId, floor, path});
+    if (error) throw error;
+    if (old.data) await sb.storage.from('plans').remove([old.data.path]);
+  },
+  async clearPlan(theaterId, floor){
+    const old = await sb.from('plans').select('path').eq('theater_id', theaterId).eq('floor', floor).maybeSingle();
+    await sb.from('plans').delete().eq('theater_id', theaterId).eq('floor', floor);
+    if (old.data) await sb.storage.from('plans').remove([old.data.path]);
+  }
+};
+
+/* Email hook placeholder (phase 2: database webhook -> edge function -> email). */
+function notifyNewTicket(t){ console.info('[email hook placeholder] new ticket:', t.title, '(' + t.priority + ')'); }
+
+/* ===================== FLOOR PLANS ===================== */
+function placeholderPlan(floor){
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480"><rect width="1200" height="480" fill="#fff"/>' +
+    '<defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#eee" stroke-width="1"/></pattern></defs>' +
+    '<rect width="1200" height="480" fill="url(#g)"/><rect x="30" y="30" width="1140" height="420" fill="none" stroke="#999" stroke-width="5" stroke-dasharray="14 10"/>' +
+    '<text x="600" y="250" text-anchor="middle" font-size="26" fill="#999" font-family="sans-serif">No blueprint uploaded for floor ' + floor + '</text>' +
+    '<text x="600" y="472" text-anchor="middle" font-size="16" fill="#b33" font-family="sans-serif">PLACEHOLDER — the administrator can upload the real plan</text></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+async function getPlanSrc(floor){
+  const p = await api.getPlanPath(floor);
+  return (p && await signed('plans', p)) || placeholderPlan(floor);
+}
+
+/* ============================== AUTH FLOW ============================== */
+function screen(name){
+  ['#setup','#loginView','#noAccess','#appView'].forEach(s => show(s, s === name));
+}
+
+async function boot(){
+  if (!CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY || !window.supabase){ screen('#setup'); return; }
+  sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') askNewPassword(); });
+  const {data} = await sb.auth.getSession();
+  if (data.session) await enter(); else screen('#loginView');
+}
+
+async function enter(){
+  const {data:u} = await sb.auth.getUser();
+  if (!u.user){ screen('#loginView'); return; }
+  const {data:p} = await sb.from('profiles').select('*').eq('user_id', u.user.id).maybeSingle();
+  if (!p){ screen('#noAccess'); return; }
+  me = p;
+  await loadTheaters();
+  if (!theaters.length){ screen('#noAccess'); return; }
+  const saved = (() => { try { return localStorage.getItem('brt-theater'); } catch (e) { return null; } })();
+  cur = theaters.find(t => t.id === saved) || theaters[0];
+  show('#adminBtn', me.role === 'admin');
+  screen('#appView');
+  renderHeader();
+  await loadAll();
+}
+
+async function loadTheaters(){
+  const {data, error} = await sb.from('theaters').select('*').order('name');
+  if (error) throw error;
+  theaters = data;
+  if (cur) cur = theaters.find(t => t.id === cur.id) || theaters[0];
+}
+
+function renderHeader(){
+  $('#theaterName').textContent = cur.name;
+  document.title = cur.name + ' — Maintenance Log';
+  const sel = $('#theaterSel');
+  sel.hidden = !(me.role === 'admin' && theaters.length > 1);
+  sel.innerHTML = theaters.map(t => '<option value="' + t.id + '"' + (t.id === cur.id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
+}
+
+$('#loginView').onsubmit = async e => {
+  e.preventDefault(); $('#lErr').textContent = '';
+  const {error} = await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(), password:$('#lPass').value});
+  if (error){ $('#lErr').textContent = 'Sign-in failed: ' + error.message; return; }
+  $('#lPass').value = '';
+  try { await enter(); } catch (err) { $('#lErr').textContent = errMsg(err); screen('#loginView'); }
+};
+$('#forgot').onclick = async () => {
+  const email = $('#lEmail').value.trim();
+  if (!email){ $('#lErr').textContent = 'Type your email above first.'; return; }
+  const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.href.split('#')[0]});
+  $('#lErr').textContent = error ? error.message : 'If that email has a login, a reset link is on its way.';
+};
+async function signOut(){ await sb.auth.signOut(); me = null; cur = null; tickets = []; urlCache.clear(); screen('#loginView'); }
+$('#outBtn').onclick = signOut; $('#noAccessOut').onclick = signOut;
+
+function askNewPassword(){
+  const d = $('#pwDlg');
+  d.innerHTML = '<div class="dlgform"><div class="dhead"><h2>Set a new password</h2></div>' +
+    '<label class="f" for="np">New password (8+ characters)</label><input id="np" type="password" autocomplete="new-password">' +
+    '<div class="err" id="npErr"></div><div class="foot"><span class="grow"></span><button class="btn primary" id="npOk">Save password</button></div></div>';
+  $('#npOk', d).onclick = async () => {
+    const v = $('#np', d).value;
+    if (v.length < 8){ $('#npErr', d).textContent = 'Use at least 8 characters.'; return; }
+    const {error} = await sb.auth.updateUser({password:v});
+    if (error){ $('#npErr', d).textContent = error.message; return; }
+    d.close(); toast('Password updated'); history.replaceState(null, '', location.pathname); enter();
+  };
+  d.showModal();
+}
+
+/* ============================== TICKET LIST ============================== */
+async function loadAll(){
+  try { tickets = await api.listTickets(); }
+  catch (e){ $('#list').innerHTML = '<div class="empty">Could not load tickets: ' + esc(errMsg(e)) + '</div>'; return; }
+  render();
+}
+
+function visible(){
+  const want = view === 'open' ? 'open' : 'fixed';
+  let list = tickets.filter(t => t.status === want);
+  if (F.prio !== 'all') list = list.filter(t => t.priority === F.prio);
+  if (F.q){
+    const q = F.q.toLowerCase();
+    list = list.filter(t => [t.title, t.description, t.area, t.reportedBy].concat(t.notes.map(n => n.text)).join(' ').toLowerCase().includes(q));
+  }
+  const byDate = (a, b) => new Date(a.createdAt) - new Date(b.createdAt);
+  if (view === 'fixed') list.sort((a, b) => new Date(b.fixedAt) - new Date(a.fixedAt));
+  else if (F.sort === 'priority') list.sort((a, b) => prio(a.priority).rank - prio(b.priority).rank || byDate(a, b));
+  else if (F.sort === 'newest') list.sort((a, b) => byDate(b, a));
+  else if (F.sort === 'oldest') list.sort(byDate);
+  else list.sort((a, b) => a.area.localeCompare(b.area) || byDate(a, b));
+  return list;
+}
+
+function card(t){
+  const p = prio(t.priority), n = userNotes(t).length;
+  const bits = [esc(t.area)];
+  if (t.pin) bits.push('📍 Floor ' + t.pin.floor);
+  if (t.photos.length) bits.push('📷 ' + t.photos.length);
+  if (n) bits.push('💬 ' + n);
+  bits.push(view === 'open' ? 'opened ' + ago(t.createdAt) : 'fixed ' + ago(t.fixedAt));
+  if (t.reportedBy) bits.push('by ' + esc(t.reportedBy));
+  return '<article class="card" data-id="' + t.id + '" style="--pc:' + p.color + '"><div class="bar"></div><div class="body">' +
+    '<div class="row1"><span class="badge" style="background:' + p.color + '">' + p.label + '</span><h3>' + esc(t.title) + '</h3></div>' +
+    '<div class="meta">' + bits.join(' · ') + '</div>' +
+    (t.description ? '<p class="desc">' + esc(t.description) + '</p>' : '') + '</div>' +
+    '<div class="actions"><button class="btn small" data-act="' + (view === 'open' ? 'fix' : 'restore') + '">' + (view === 'open' ? 'Mark fixed' : 'Restore') + '</button></div></article>';
+}
+
+function render(){
+  $('#cOpen').textContent = tickets.filter(t => t.status === 'open').length;
+  $('#cFixed').textContent = tickets.filter(t => t.status === 'fixed').length;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  $('#fSort').hidden = view === 'fixed';
+  const list = visible();
+  $('#list').innerHTML = list.length ? list.map(card).join('') :
+    '<div class="empty">' + (tickets.length === 0 ? 'No tickets yet. Tap “New ticket” to log the first one.' :
+      (view === 'open' ? 'Nothing open here. 🎉' : 'Nothing in the archive matches.')) + '</div>';
+}
+
+async function setStatus(t, status, noteText){
+  t.status = status; t.updatedAt = now();
+  t.fixedAt = status === 'fixed' ? now() : null;
+  t.notes.push({id:uid(), text:noteText, author:me.display_name || '', at:now(), system:true});
+  await api.saveTicket(t);
+}
+
+/* ============================== PIN PICKER ============================== */
+function pickPin(current, color){
+  return new Promise(resolve => {
+    const dlg = $('#pinDlg');
+    let floor = current ? current.floor : 1;
+    let pin = current ? {floor:current.floor, x:current.x, y:current.y} : null;
+    let result;   // undefined = cancelled, null = no pin, object = pin
+    dlg.innerHTML = '<div class="dlgform">' +
+      '<div class="dhead"><h2>Drop a pin</h2><button class="x" data-close>✕</button></div>' +
+      '<div class="pinbar"><label>Floor <select id="pFloor">' + FLOORS.map(f => '<option value="' + f.id + '"' + (f.id === floor ? ' selected' : '') + '>' + f.label + '</option>').join('') + '</select></label></div>' +
+      '<p class="hint">Tap or click the plan to place the pin. Drag it to fine-tune.</p>' +
+      '<div class="stage" id="stage"><img id="pImg" alt="Floor plan"><div class="pin" id="pPin" hidden>' + pinSVG(color) + '</div></div>' +
+      '<div class="foot"><button class="btn ghost" id="pClear">Remove pin</button><span class="grow"></span>' +
+      '<button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="pOk">Use this location</button></div></div>';
+    const stage = $('#stage', dlg), img = $('#pImg', dlg), pel = $('#pPin', dlg);
+    const showPin = () => {
+      const on = pin && pin.floor === floor;
+      pel.hidden = !on;
+      if (on){ pel.style.left = (pin.x * 100) + '%'; pel.style.top = (pin.y * 100) + '%'; }
+    };
+    const loadImg = async () => { img.src = await getPlanSrc(floor); showPin(); };
+    const setFromEvent = e => {
+      const r = stage.getBoundingClientRect();
+      pin = {floor, x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))};
+      showPin();
+    };
+    let dragging = false;
+    stage.addEventListener('pointerdown', e => { dragging = true; stage.setPointerCapture(e.pointerId); setFromEvent(e); });
+    stage.addEventListener('pointermove', e => { if (dragging) setFromEvent(e); });
+    stage.addEventListener('pointerup', () => { dragging = false; });
+    stage.addEventListener('pointercancel', () => { dragging = false; });
+    $('#pFloor', dlg).onchange = e => { floor = +e.target.value; loadImg(); };
+    $('#pClear', dlg).onclick = () => { pin = null; showPin(); };
+    $('#pOk', dlg).onclick = () => { result = pin; dlg.close(); };
+    dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    dlg.addEventListener('close', () => resolve(result), {once:true});
+    dlg.showModal();
+    loadImg();
+  });
+}
+
+/* ============================== TICKET DIALOG ============================== */
+async function openTicket(id){
+  const orig = id ? tickets.find(t => t.id === id) : null;
+  const isNew = !orig;
+  const areas = (cur.areas && cur.areas.length) ? cur.areas : DEFAULT_AREAS;
+  const d = orig ? structuredClone(orig) : {
+    id: uid(), theaterId: cur.id, title:'', description:'', priority:'normal', area:areas[0], reportedBy:me.display_name || '',
+    status:'open', createdAt:now(), updatedAt:now(), fixedAt:null, notes:[], photos:[], pin:null
+  };
+  if (!areas.includes(d.area)) areas.push(d.area);
+  const added = new Set(), removed = new Set();
+  const dlg = $('#ticketDlg');
+  dlg.innerHTML = '<div class="dlgform">' +
+    '<div class="dhead"><h2>' + (isNew ? 'New ticket' : (d.status === 'fixed' ? 'Archived ticket' : 'Ticket')) + '</h2><button class="x" data-close>✕</button></div>' +
+    '<label class="f" for="fTitle">What needs fixing?</label><input id="fTitle" maxlength="140" placeholder="e.g. Theater 2 seat 14 broken">' +
+    '<label class="f" for="fDesc">Details</label><textarea id="fDesc" rows="3" placeholder="What happened, what it looks like, anything unsafe…"></textarea>' +
+    '<div class="grid3"><div><label class="f" for="fPrio">Priority</label><select id="fPrio">' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('') + '</select></div>' +
+    '<div><label class="f" for="fArea">Area</label><select id="fArea">' + areas.map(a => '<option>' + esc(a) + '</option>').join('') + '</select></div>' +
+    '<div><label class="f" for="fBy">Reported by</label><input id="fBy" placeholder="Your name"></div></div>' +
+    '<label class="f">Photos</label><div class="photos" id="photoGrid"></div>' +
+    '<div style="margin-top:8px"><label class="btn small">+ Add photos<input type="file" id="fPhotos" accept="image/*" multiple hidden></label></div>' +
+    '<label class="f">Location on blueprint</label><div class="pinbox" id="pinBox"></div>' +
+    '<label class="f">Notes</label>' +
+    (isNew ? '<textarea id="fFirstNote" rows="2" placeholder="Optional first note"></textarea>' :
+      '<ul class="notes" id="noteList"></ul><div class="addnote"><input id="fNewNote" placeholder="Add a note (what you tried, parts ordered…)"><button class="btn" id="addNoteBtn">Add</button></div>') +
+    '<div class="foot">' +
+    (isNew ? '' : (d.status === 'open' ? '<button class="btn" id="fixBtn">✓ Mark fixed</button>' : '<button class="btn" id="restoreBtn">↩ Restore to open list</button><button class="btn danger" id="delBtn">Delete forever</button>')) +
+    '<span class="grow"></span><button class="btn ghost" data-close>' + (isNew ? 'Cancel' : 'Close') + '</button><button class="btn primary" id="saveBtn">' + (isNew ? 'Create ticket' : 'Save changes') + '</button></div></div>';
+
+  const g = s => $(s, dlg);
+  g('#fTitle').value = d.title; g('#fDesc').value = d.description; g('#fPrio').value = d.priority; g('#fArea').value = d.area; g('#fBy').value = d.reportedBy;
+
+  const collect = () => {
+    d.title = g('#fTitle').value.trim(); d.description = g('#fDesc').value.trim();
+    d.priority = g('#fPrio').value; d.area = g('#fArea').value; d.reportedBy = g('#fBy').value.trim();
+  };
+  const needTitle = () => { if (!g('#fTitle').value.trim()){ toast('Give the ticket a short title first'); g('#fTitle').focus(); return false; } return true; };
+
+  const refreshPhotos = async () => {
+    const urls = await Promise.all(d.photos.map(p => signed('photos', p)));
+    g('#photoGrid').innerHTML = d.photos.map((p, i) => '<div class="ph"><img src="' + urls[i] + '" data-i="' + i + '" alt="Photo ' + (i + 1) + '"><button data-rm="' + i + '" title="Remove">✕</button></div>').join('') || '<span class="hint">No photos yet.</span>';
+  };
+  const refreshNotes = () => {
+    const ul = g('#noteList'); if (!ul) return;
+    ul.innerHTML = d.notes.length ? d.notes.map(n => '<li class="' + (n.system ? 'sys' : '') + '"><div class="nt">' + esc(n.text) + '</div><div class="nm">' + esc(n.author || '') + (n.author ? ' · ' : '') + fmt(n.at) + '</div></li>').join('') : '<li class="sys">No notes yet.</li>';
+  };
+  const refreshPin = async () => {
+    const box = g('#pinBox');
+    if (!d.pin){ box.innerHTML = '<button class="btn small" id="pinBtn">📍 Drop a pin on the blueprint</button>'; }
+    else {
+      const src = await getPlanSrc(d.pin.floor);
+      box.innerHTML = '<div class="pinprev" id="pinPrev" title="Tap to adjust"><img src="' + src + '" alt="Pin location"><div class="pin" style="left:' + (d.pin.x * 100) + '%;top:' + (d.pin.y * 100) + '%">' + pinSVG(prio(g('#fPrio').value).color) + '</div></div>' +
+        '<div><div>Floor ' + d.pin.floor + '</div><button class="btn small" id="pinBtn">Move pin</button> <button class="btn small ghost" id="pinRm">Remove</button></div>';
+    }
+    const open = async () => {
+      const r = await pickPin(d.pin, prio(g('#fPrio').value).color);
+      if (r !== undefined){ d.pin = r; }
+      refreshPin();
+    };
+    const pb = g('#pinBtn'); if (pb) pb.onclick = open;
+    const pp = g('#pinPrev'); if (pp) pp.onclick = open;
+    const pr = g('#pinRm'); if (pr) pr.onclick = () => { d.pin = null; refreshPin(); };
+  };
+  refreshPhotos(); refreshNotes(); refreshPin();
+  g('#fPrio').onchange = refreshPin;
+
+  g('#fPhotos').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    toast('Uploading…');
+    for (const f of files){
+      try {
+        const blob = await photoToBlob(f);
+        const path = cur.id + '/' + d.id + '/' + uid() + '.jpg';
+        const {error} = await sb.storage.from('photos').upload(path, blob, {contentType:'image/jpeg'});
+        if (error) throw error;
+        d.photos.push(path); added.add(path);
+      } catch (err) { toast('Could not upload ' + f.name + ': ' + errMsg(err)); }
+    }
+    refreshPhotos();
+  };
+  g('#photoGrid').onclick = e => {
+    if (e.target.dataset.rm !== undefined){
+      const p = d.photos.splice(+e.target.dataset.rm, 1)[0];
+      if (added.has(p)){ added.delete(p); sb.storage.from('photos').remove([p]); } else removed.add(p);
+      refreshPhotos();
+    } else if (e.target.tagName === 'IMG'){ $('#bigPhoto').src = e.target.src; $('#photoDlg').showModal(); }
+  };
+
+  const persist = async () => {
+    d.updatedAt = now();
+    await api.saveTicket(d);
+    if (removed.size){ await sb.storage.from('photos').remove([...removed]); removed.clear(); }
+    added.clear();
+    await loadAll();
+  };
+  const guard = fn => async () => { try { await fn(); } catch (err) { toast('Error: ' + errMsg(err)); } };
+
+  g('#saveBtn').onclick = guard(async () => {
+    if (!needTitle()) return;
+    collect();
+    if (isNew){
+      const first = g('#fFirstNote').value.trim();
+      if (first) d.notes.push({id:uid(), text:first, author:d.reportedBy, at:now()});
+      await persist(); notifyNewTicket(d); toast('Ticket created');
+    } else { await persist(); toast('Saved'); }
+    dlg.close();
+  });
+  const an = g('#addNoteBtn');
+  if (an) an.onclick = guard(async () => {
+    const v = g('#fNewNote').value.trim(); if (!v) return;
+    if (!needTitle()) return;
+    collect(); d.notes.push({id:uid(), text:v, author:d.reportedBy, at:now()});
+    g('#fNewNote').value = ''; await persist(); refreshNotes();
+  });
+  const fx = g('#fixBtn');
+  if (fx) fx.onclick = guard(async () => { collect(); await setStatus(d, 'fixed', 'Marked fixed'); await loadAll(); toast('Moved to archive'); dlg.close(); });
+  const rs = g('#restoreBtn');
+  if (rs) rs.onclick = guard(async () => { collect(); await setStatus(d, 'open', 'Restored to open list'); await loadAll(); toast('Back on the open list'); dlg.close(); });
+  const dl = g('#delBtn');
+  if (dl) dl.onclick = guard(async () => { if (confirm('Permanently delete this ticket and its photos? This cannot be undone.')){ await api.deleteTicket(d); await loadAll(); toast('Deleted'); dlg.close(); } });
+  dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+  dlg.addEventListener('close', () => { if (added.size) sb.storage.from('photos').remove([...added]); }, {once:true});
+  dlg.showModal();
+  if (isNew) g('#fTitle').focus();
+}
+
+/* ============================== ADMIN PANEL ============================== */
+async function openAdmin(){
+  const dlg = $('#adminDlg');
+  const draw = async () => {
+    await loadTheaters();
+    const {data:profs} = await sb.from('profiles').select('*').order('created_at');
+    const tname = id => (theaters.find(t => t.id === id) || {}).name || '—';
+    dlg.innerHTML = '<div class="dlgform"><div class="dhead"><h2>Admin</h2><button class="x" data-close>✕</button></div>' +
+
+      '<div class="sec"><h3>Theaters</h3>' + theaters.map(t =>
+        '<div class="box" data-tid="' + t.id + '"><h4>' + esc(t.name) + '</h4>' +
+        '<label class="f">Name</label><input class="tName" value="' + esc(t.name) + '">' +
+        '<label class="f">Areas (one per line)</label><textarea class="tAreas" rows="5">' + esc((t.areas || []).join('\n')) + '</textarea>' +
+        '<div class="inline" style="margin-top:10px"><button class="btn small primary" data-act="saveTheater">Save</button>' +
+        FLOORS.map(f => '<label class="btn small">Upload floor ' + f.id + ' plan<input type="file" accept="image/*" hidden data-plan="' + f.id + '"></label>').join('') +
+        FLOORS.map(f => '<button class="btn small ghost" data-act="clearPlan" data-floor="' + f.id + '">Clear floor ' + f.id + '</button>').join('') +
+        '</div></div>').join('') +
+      '<div class="box"><h4>Add a theater</h4><div class="inline"><div><label class="f">Name</label><input id="ntName" placeholder="e.g. Grayling Rialto"></div>' +
+      '<div><button class="btn primary" data-act="addTheater">Add theater</button></div></div></div></div>' +
+
+      '<div class="sec"><h3>Logins</h3><table class="tbl"><tr><th>Name</th><th>Email</th><th>Role</th><th>Theater</th><th></th></tr>' +
+      (profs || []).map(p => '<tr><td>' + esc(p.display_name || '') + '</td><td>' + esc(p.email || '') + '</td><td>' + p.role + '</td><td>' + (p.role === 'admin' ? 'All' : esc(tname(p.theater_id))) + '</td><td>' +
+        (p.user_id === me.user_id ? '<small>(you)</small>' : '<button class="btn small danger" data-act="rmUser" data-uid="' + p.user_id + '">Remove access</button>') + '</td></tr>').join('') +
+      '</table>' +
+      '<div class="box" style="margin-top:12px"><h4>Add a login</h4><div class="inline">' +
+      '<div><label class="f">Email</label><input id="nuEmail" type="email"></div>' +
+      '<div><label class="f">Display name</label><input id="nuName"></div>' +
+      '<div><label class="f">Temporary password</label><input id="nuPass" type="text" placeholder="8+ characters"></div>' +
+      '<div><label class="f">Role</label><select id="nuRole"><option value="theater">Theater login</option><option value="admin">Admin</option></select></div>' +
+      '<div><label class="f">Theater</label><select id="nuTheater">' + theaters.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div>' +
+      '<div><button class="btn primary" data-act="addUser">Create login</button></div></div>' +
+      '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own.</p></div></div></div>';
+
+    dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    dlg.querySelectorAll('[data-plan]').forEach(inp => inp.onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const tid = e.target.closest('.box').dataset.tid;
+      try { toast('Uploading plan…'); await api.setPlan(tid, +e.target.dataset.plan, f); urlCache.clear(); toast('Floor ' + e.target.dataset.plan + ' plan updated'); }
+      catch (err) { toast('Upload failed: ' + errMsg(err)); }
+    });
+  };
+
+  dlg.onclick = async e => {
+    const act = e.target.dataset && e.target.dataset.act; if (!act) return;
+    const box = e.target.closest('.box');
+    try {
+      if (act === 'saveTheater'){
+        const areas = $('.tAreas', box).value.split('\n').map(s => s.trim()).filter(Boolean);
+        const name = $('.tName', box).value.trim(); if (!name) return toast('Name required');
+        const {error} = await sb.from('theaters').update({name, areas}).eq('id', box.dataset.tid); if (error) throw error;
+        toast('Saved'); await draw(); renderHeader();
+      } else if (act === 'clearPlan'){
+        await api.clearPlan(box.dataset.tid, +e.target.dataset.floor); urlCache.clear(); toast('Plan cleared');
+      } else if (act === 'addTheater'){
+        const name = $('#ntName', dlg).value.trim(); if (!name) return toast('Give the theater a name');
+        const {error} = await sb.from('theaters').insert({name}); if (error) throw error;
+        toast('Theater added'); await draw(); renderHeader();
+      } else if (act === 'rmUser'){
+        if (!confirm('Remove this login’s access? Their account stays but they see nothing.')) return;
+        const {error} = await sb.from('profiles').delete().eq('user_id', e.target.dataset.uid); if (error) throw error;
+        toast('Access removed'); await draw();
+      } else if (act === 'addUser'){
+        const email = $('#nuEmail', dlg).value.trim(), pass = $('#nuPass', dlg).value, name = $('#nuName', dlg).value.trim();
+        const role = $('#nuRole', dlg).value, tid = $('#nuTheater', dlg).value;
+        if (!email || pass.length < 8) return toast('Email and an 8+ character password required');
+        // Separate client so creating the user does not log the admin out.
+        const tmp = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false}});
+        const {data, error} = await tmp.auth.signUp({email, password:pass});
+        if (error) throw error;
+        if (!data.user || (data.user.identities && data.user.identities.length === 0)) throw new Error('That email already has an account.');
+        const {error:e2} = await sb.from('profiles').insert({user_id:data.user.id, email, display_name:name || email, role, theater_id: role === 'admin' ? null : tid});
+        if (e2) throw e2;
+        toast('Login created'); await draw();
+      }
+    } catch (err) { toast('Error: ' + errMsg(err)); }
+  };
+
+  await draw();
+  dlg.showModal();
+}
+
+/* ============================== WIRING ============================== */
+$('#newBtn').onclick = () => openTicket(null);
+$('#adminBtn').onclick = openAdmin;
+$('#refreshBtn').onclick = async () => { await loadAll(); toast('Refreshed'); };
+$('#theaterSel').onchange = async e => {
+  cur = theaters.find(t => t.id === e.target.value) || cur;
+  try { localStorage.setItem('brt-theater', cur.id); } catch (err) {}
+  urlCache.clear(); renderHeader(); await loadAll();
+};
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+$('#q').oninput = e => { F.q = e.target.value.trim(); render(); };
+$('#fSort').onchange = e => { F.sort = e.target.value; render(); };
+$('#fPrioF').innerHTML = '<option value="all">All priorities</option>' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('');
+$('#fPrioF').onchange = e => { F.prio = e.target.value; render(); };
+$('#list').onclick = async e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const t = tickets.find(x => x.id === c.dataset.id); if (!t) return;
+  const act = e.target.dataset.act;
+  try {
+    if (act === 'fix'){ await setStatus(t, 'fixed', 'Marked fixed'); await loadAll(); toast('Moved to archive'); }
+    else if (act === 'restore'){ await setStatus(t, 'open', 'Restored to open list'); await loadAll(); toast('Back on the open list'); }
+    else openTicket(t.id);
+  } catch (err) { toast('Error: ' + errMsg(err)); }
+};
+$('#photoDlg').onclick = () => $('#photoDlg').close();
+$('#exportBtn').onclick = async () => {
+  const blob = new Blob([JSON.stringify({exportedAt:now(), theater:cur.name, tickets:await api.listTickets()}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = cur.name.replace(/[^A-Za-z0-9]+/g, '-') + '-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+boot().catch(err => { console.error(err); screen('#loginView'); $('#lErr').textContent = errMsg(err); });
+</script>
+</body>
+</html>
