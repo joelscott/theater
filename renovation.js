@@ -99,7 +99,7 @@ function matGroups(list){
 function matPage(p, labor){
   const main = R.mats.filter(m => !m.optional), opt = R.mats.filter(m => m.optional), t = matTotals(main, p.materials_tax), o = matTotals(opt, p.materials_tax);
   const bought = sum(R.costs.filter(c => c.kind === 'materials'), c => c.amount), un = main.filter(m => m.unit_price == null).length;
-  return '<p class="hint">Estimated cost of materials. Tap a group to see what’s in it. Prices may change depending on when we order.' + (main.length ? ' <a class="ilink" data-act="estimate" role="button" tabindex="0">Open as a document</a>' : '') + '</p>' +
+  return '<p class="hint">Estimated cost of materials. Tap a group to see what’s in it. Prices may change depending on when we order.' + (main.length ? ' <a class="ilink" data-act="estimate" role="button" tabindex="0">Print or save this estimate</a>' : '') + '</p>' +
     (main.length ? matGroups(main) + '<dl class="mtot"><div><dt>Materials</dt><dd>' + money(t.sub) + '</dd></div><div><dt>Sales tax (' + +p.materials_tax + '%)</dt><dd>' + money(t.tax) + '</dd></div>' +
       '<div class="big"><dt>Materials total' + (un ? ' (' + un + ' not priced yet)' : '') + '</dt><dd>' + money(t.total) + '</dd></div><div><dt>Labor quoted</dt><dd>' + money(labor) + '</dd></div><div class="big"><dt>Labor and materials</dt><dd>' + money(cents(labor + t.total)) + '</dd></div>' +
       (bought ? '<div><dt>Spent on materials so far</dt><dd>' + money(bought) + '</dd></div>' : '') + '</dl>' : '<div class="empty">No materials listed yet.</div>') +
@@ -113,20 +113,30 @@ function itemMat(i){
   const main = list.filter(m => !m.optional), use = main.length ? main : list;
   return {amt:cents(sum(use, matAmt) * i.mat_share / 100 * (1 + rProject().materials_tax / 100)), optional:!main.length};
 }
-/* The materials estimate as a document: read, print or save as PDF. */
-function rEstimate(){
-  const p = rProject(), dlg = $('#estDlg'), main = R.mats.filter(m => !m.optional), opt = R.mats.filter(m => m.optional), t = matTotals(main, p.materials_tax), o = matTotals(opt, p.materials_tax);
-  const table = list => [...new Set(list.map(m => m.grp))].map(g => { const x = list.filter(m => m.grp === g);
-    return '<tbody><tr class="eg"><th colspan="3">' + esc(g) + '</th><th class="n">' + money(cents(sum(x, matAmt))) + '</th></tr>' + x.map(m => '<tr class="ir"><td>' + esc(m.name) + (m.detail || m.source ? '<small>' + esc([m.detail, m.source].filter(Boolean).join(' · ')) + '</small>' : '') + '</td><td>' + (+m.qty).toLocaleString('en-US') + ' <small class="u">' + esc(m.unit) + '</small></td><td class="n">' + money(m.unit_price) + '</td><td class="n">' + (m.unit_price == null ? '' : money(matAmt(m))) + '</td></tr>').join('') + '</tbody>'; }).join('');
-  const head = '<thead><tr><th>Item</th><th>Quantity</th><th class="n">Unit price</th><th class="n">Amount</th></tr></thead>';
+/* Estimates as documents: read, print or save as PDF. Both are made from the live lists. */
+function rDocument(title, ref, body){
+  const p = rProject(), dlg = $('#estDlg');
   dlg.innerHTML = '<div class="dlgform est"><div class="dhead noprint"><button class="btn primary small" id="estPrint">Print or save as PDF</button><button class="x" data-close aria-label="Close">✕</button></div>' +
-    '<h2>Materials estimate</h2><p><b>' + esc(cur.name) + '</b><br>' + esc(p.name) + (p.materials_ref ? '<br>' + esc(p.materials_ref) : '') + '</p>' +
-    '<table>' + head + table(main) + '<tbody class="tot"><tr><td colspan="3">Materials</td><td class="n">' + money(t.sub) + '</td></tr><tr><td colspan="3">Sales tax (' + +p.materials_tax + '%)</td><td class="n">' + money(t.tax) + '</td></tr><tr class="et"><td colspan="3">Total</td><td class="n">' + money(t.total) + '</td></tr></tbody></table>' +
-    (opt.length ? '<h3>Optional, not in the total</h3><table>' + head + table(opt) + '<tbody class="tot"><tr><td colspan="3">With tax, this would add</td><td class="n">' + money(o.total) + '</td></tr></tbody></table>' : '') +
-    '<p class="hint">This estimate is for materials only; labor is quoted separately. Prices may change depending on when we order.</p></div>';
+    '<h2>' + title + '</h2><p><b>' + esc(cur.name) + '</b><br>' + esc(p.name) + (ref ? '<br>' + esc(ref) : '') + '</p>' + body + '</div>';
   $('[data-close]', dlg).onclick = () => dlg.close();
   $('#estPrint', dlg).onclick = () => window.print();
   dlg.showModal(); dlg.scrollTop = 0;
+}
+function rLaborEstimate(){
+  const p = rProject(), live = R.items.filter(i => !i.archived_at), base = live.filter(i => !i.optional), opt = live.filter(i => i.optional);
+  const table = list => '<table class="lab"><thead><tr><th>Work</th><th class="n">Price</th></tr></thead>' + [...new Set(list.map(i => i.area))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true})).map(a => { const x = list.filter(i => i.area === a);
+    return '<tbody><tr class="eg"><th>' + esc(a) + '</th><th class="n">' + money(sum(x, i => i.quoted)) + '</th></tr>' + x.map(i => '<tr><td>' + esc(i.title) + (i.is_added && !i.optional ? ' <small class="u">(added after the original quote)</small>' : '') + (i.scope ? '<small>' + esc(i.scope) + '</small>' : '') + '</td><td class="n">' + money(i.quoted) + '</td></tr>').join('') + '</tbody>'; }).join('') +
+    '<tbody class="tot"><tr class="et"><td>' + (list === opt ? 'Optional total' : 'Labor total') + '</td><td class="n">' + money(sum(list, i => i.quoted)) + '</td></tr></tbody></table>';
+  rDocument('Labor estimate', p.labor_ref, table(base) + (opt.length ? '<h3>Optional, not in the total</h3>' + table(opt) : '') + '<p class="hint">' + (R.mats.length ? 'This estimate is for labor only; materials are in a separate estimate. ' : '') + esc(p.cost_note) + '</p>');
+}
+function rEstimate(){
+  const p = rProject(), main = R.mats.filter(m => !m.optional), opt = R.mats.filter(m => m.optional), t = matTotals(main, p.materials_tax), o = matTotals(opt, p.materials_tax);
+  const table = list => [...new Set(list.map(m => m.grp))].map(g => { const x = list.filter(m => m.grp === g);
+    return '<tbody><tr class="eg"><th colspan="3">' + esc(g) + '</th><th class="n">' + money(cents(sum(x, matAmt))) + '</th></tr>' + x.map(m => '<tr class="ir"><td>' + esc(m.name) + (m.detail || m.source ? '<small>' + esc([m.detail, m.source].filter(Boolean).join(' · ')) + '</small>' : '') + '</td><td>' + (+m.qty).toLocaleString('en-US') + ' <small class="u">' + esc(m.unit) + '</small></td><td class="n">' + money(m.unit_price) + '</td><td class="n">' + (m.unit_price == null ? '' : money(matAmt(m))) + '</td></tr>').join('') + '</tbody>'; }).join('');
+  const head = '<thead><tr><th>Item</th><th>Quantity</th><th class="n">Unit price</th><th class="n">Amount</th></tr></thead>';
+  rDocument('Materials estimate', p.materials_ref, '<table>' + head + table(main) + '<tbody class="tot"><tr><td colspan="3">Materials</td><td class="n">' + money(t.sub) + '</td></tr><tr><td colspan="3">Sales tax (' + +p.materials_tax + '%)</td><td class="n">' + money(t.tax) + '</td></tr><tr class="et"><td colspan="3">Total</td><td class="n">' + money(t.total) + '</td></tr></tbody></table>' +
+    (opt.length ? '<h3>Optional, not in the total</h3><table>' + head + table(opt) + '<tbody class="tot"><tr><td colspan="3">With tax, this would add</td><td class="n">' + money(o.total) + '</td></tr></tbody></table>' : '') +
+    '<p class="hint">This estimate is for materials only; labor is quoted separately. Prices may change depending on when we order.</p>');
 }
 function rMatForm(m){
   const x = m || {grp:'', name:'', detail:'', qty:1, unit:'each', unit_price:null, source:'', optional:false};
@@ -179,7 +189,7 @@ async function rRender(){
   let body = '';
   if (R.tab === 'items'){
     const areas = [...new Set(live.map(i => i.area))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
-    body = (iss.length ? '<div class="rissues"><h3>Open issues</h3>' + await logList(iss, true) + '</div>' : '') + areas.map(a => {
+    body = (live.length ? '<p class="hint"><a class="ilink" data-act="laborEst" role="button" tabindex="0">Print or save the ' + (hasMat ? 'labor ' : '') + 'estimate</a></p>' : '') + (iss.length ? '<div class="rissues"><h3>Open issues</h3>' + await logList(iss, true) + '</div>' : '') + areas.map(a => {
       const list = live.filter(i => i.area === a);
       return '<h3 class="rarea">' + esc(a) + ' <small>' + money(sum(list.filter(i => !i.optional), i => i.quoted)) + (hasMat ? ' labor' : ' quoted') + '</small></h3>' + list.map(i => {
         const c = R.costs.filter(x => x.item_id === i.id), k = openIssues(i.id).length;
@@ -191,7 +201,10 @@ async function rRender(){
   } else if (R.tab === 'updates') body = '<p class="hint">Everything logged on this project, newest first.</p>' + entryForm() + await logList(R.log, true);
   else if (R.tab === 'materials') body = matPage(p, quoted);
   else if (R.tab === 'costs') body = '<p class="hint">Money actually spent. Costs for one item can be logged inside that item.</p>' + costForm() + costTable(R.costs, true);
-  else if (R.tab === 'docs') body = docForm() + (hasMat ? '<ul class="rrows"><li><div class="grow"><a class="ilink" data-act="estimate" role="button" tabindex="0">Materials estimate</a><div class="nm">Estimate · made from the Materials tab, always current</div></div></li></ul>' : '') + ((hasMat && !R.docs.some(d => !d.archived_at)) ? '' : await docList(R.docs.filter(d => !d.archived_at), true));
+  else if (R.tab === 'docs') {
+    const auto = [live.length ? ['laborEst', 'Labor estimate', 'Work items'] : 0, hasMat ? ['estimate', 'Materials estimate', 'Materials'] : 0].filter(Boolean), up = R.docs.filter(d => !d.archived_at);
+    body = docForm() + (auto.length ? '<ul class="rrows">' + auto.map(x => '<li><div class="grow"><a class="ilink" data-act="' + x[0] + '" role="button" tabindex="0">' + x[1] + '</a><div class="nm">Print or save as PDF · always matches the ' + x[2] + ' tab</div></div></li>').join('') + '</ul>' : '') + (auto.length && !up.length ? '' : await docList(up, true));
+  }
   else {
     const old = R.items.filter(i => i.archived_at), od = R.docs.filter(d => d.archived_at);
     body = '<h3>Archived items</h3>' + (old.length ? old.map(i => '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:#7a8b99"><div class="bar"></div><div class="body"><div class="row1">' + statusBadge(i.status) + '<h3>' + esc(i.area + ': ' + i.title) + '</h3></div><div class="meta">Quoted ' + money(i.quoted) + '</div></div></article>').join('') : '<p class="hint">None.</p>') +
@@ -206,7 +219,7 @@ async function rRender(){
     '<div class="rstat"><span>Spent so far</span><b>' + money(spent) + '</b><small>' + (by.length ? by.map(x => R_COST[x[0]] + ' ' + money(x[1])).join(' · ') : 'No costs logged yet') + '</small></div>' +
     '<div class="rstat"><span>Open issues</span><b class="' + (iss.length ? 'badtxt' : '') + '">' + iss.length + '</b><small>' + (R.log[0] ? 'Last update ' + ago(R.log[0].created_at) : 'No updates yet') + '</small></div></div>' +
     (p.cost_note ? '<p class="rnote">' + esc(p.cost_note) + '</p>' : '') +
-    '<nav class="tabs rtabs">' + [['items', 'Work items', live.length], ['materials', 'Materials', R.mats.length || null], ['updates', 'Updates', null], ['costs', 'Spent', null], ['docs', 'Documents', R.docs.filter(d => !d.archived_at).length + (hasMat ? 1 : 0)], ['archive', 'Archive', null]]
+    '<nav class="tabs rtabs">' + [['items', 'Work items', live.length], ['materials', 'Materials', R.mats.length || null], ['updates', 'Updates', null], ['costs', 'Spent', null], ['docs', 'Documents', R.docs.filter(d => !d.archived_at).length + (hasMat ? 1 : 0) + (live.length ? 1 : 0)], ['archive', 'Archive', null]]
       .map(t => '<button data-rtab="' + t[0] + '" class="' + (R.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] == null ? '' : ' <b>' + t[2] + '</b>') + '</button>').join('') + '</nav><div>' + body + '</div>' +
     '<p class="hint rfoot">Overall progress is weighted by quoted price, so bigger jobs count for more.</p>';
   rRestore(box, keep);
@@ -284,6 +297,7 @@ function rWire(box, itemId){
     }
     if (d.editmat) return rMatForm(R.mats.find(m => m.id === d.editmat));
     if (act === 'estimate') return rEstimate();
+    if (act === 'laborEst') return rLaborEstimate();
     if (act === 'newMat') return rMatForm(null);
     if (act === 'newItem') return rItemForm();
     if (act === 'newProject') return rProjectForm(null);
@@ -382,10 +396,10 @@ function rItemForm(){
   });
 }
 function rProjectForm(p){
-  const x = p || {name:'', summary:'', cost_note:'', materials_tax:6, materials_ref:''};
+  const x = p || {name:'', summary:'', cost_note:'', materials_tax:6, materials_ref:'', labor_ref:''};
   const dlg = rFormDlg(p ? 'Edit project' : 'New project', '<label class="f" for="pName">Name</label><input id="pName" value="' + esc(x.name) + '"><label class="f" for="pSum">Summary</label><textarea id="pSum" rows="2">' + esc(x.summary) + '</textarea>' +
-    '<label class="f" for="pNote">Note about the costs (what is and isn’t included)</label><textarea id="pNote" rows="3">' + esc(x.cost_note) + '</textarea><label class="f" for="pTax">Sales tax on materials (%)</label><input id="pTax" inputmode="decimal" style="max-width:120px" value="' + +x.materials_tax + '"><label class="f" for="pRef">Materials estimate number and date</label><input id="pRef" value="' + esc(x.materials_ref) + '">', p ? 'Save' : 'Create project', async d => {
-    const v = {name:$('#pName', d).value.trim(), summary:$('#pSum', d).value.trim(), cost_note:$('#pNote', d).value.trim(), materials_tax:parseMoney($('#pTax', d).value), materials_ref:$('#pRef', d).value.trim()};
+    '<label class="f" for="pNote">Note about the costs (what is and isn’t included)</label><textarea id="pNote" rows="3">' + esc(x.cost_note) + '</textarea><label class="f" for="pTax">Sales tax on materials (%)</label><input id="pTax" inputmode="decimal" style="max-width:120px" value="' + +x.materials_tax + '"><label class="f" for="pLab">Labor estimate number and date</label><input id="pLab" value="' + esc(x.labor_ref) + '"><label class="f" for="pRef">Materials estimate number and date</label><input id="pRef" value="' + esc(x.materials_ref) + '">', p ? 'Save' : 'Create project', async d => {
+    const v = {name:$('#pName', d).value.trim(), summary:$('#pSum', d).value.trim(), cost_note:$('#pNote', d).value.trim(), materials_tax:parseMoney($('#pTax', d).value), materials_ref:$('#pRef', d).value.trim(), labor_ref:$('#pLab', d).value.trim()};
     if (!v.name) throw new Error('Give the project a name');
     if (p) changed(await sb.from('projects').update(v).eq('id', p.id).select('id'));
     else { R.id = ok(await sb.from('projects').insert({...v, theater_id:cur.id}).select('id'))[0].id; R.tab = 'items'; }
