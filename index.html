@@ -13,6 +13,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:900px;margin:0 auto;padding:0 16px 60px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 10px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:52px;height:52px;flex:none;background:#fff;border:1px solid var(--line);border-radius:50%;object-fit:contain}
+@media (max-width:560px){.top{flex-wrap:wrap}.brand{flex-basis:100%}}
 .brand h1{margin:0;font-size:21px;letter-spacing:.2px}
 .brand span{color:var(--mute);font-size:14px}
 .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:10px;font:inherit;cursor:pointer}
@@ -132,7 +135,7 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 
 <div class="wrap" id="appView" hidden>
   <header class="top">
-    <div class="brand"><h1 id="theaterName">Theater</h1><span>Maintenance Log</span></div>
+    <div class="brand"><img id="theaterLogo" class="logo" alt="" width="52" height="52" hidden><div><h1 id="theaterName">Theater</h1><span>Maintenance Log</span></div></div>
     <div class="who">
       <select id="theaterSel" hidden title="Switch theater"></select>
       <button class="btn small" id="adminBtn" hidden>Admin</button>
@@ -217,6 +220,32 @@ function photoToBlob(file, max = 1400, q = 0.8){
     return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', q));
   })();
 }
+/* Any image -> small square PNG data URL, scaled so all of the artwork sits inside a round bubble. */
+async function logoToDataUrl(file, size = 256){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url;
+    try { await img.decode(); } catch (e) { throw new Error('That file is not a picture this browser can read'); }
+    const w0 = img.naturalWidth || 512, h0 = img.naturalHeight || 512, k = 512 / Math.max(w0, h0);
+    const a = document.createElement('canvas');
+    const w = a.width = Math.max(1, Math.round(w0 * k)), h = a.height = Math.max(1, Math.round(h0 * k));
+    const ax = a.getContext('2d', {willReadFrequently:true});
+    ax.fillStyle = '#fff'; ax.fillRect(0, 0, w, h); ax.drawImage(img, 0, 0, w, h);
+    const px = ax.getImageData(0, 0, w, h).data, ink = i => px[i] < 240 || px[i + 1] < 240 || px[i + 2] < 240;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;                       // trim blank white edges
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink((y * w + x) * 4)){
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) throw new Error('That picture looks blank on a white background');
+    const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2; let r2 = 1;   // farthest artwork from the middle
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (ink((y * w + x) * 4))
+      r2 = Math.max(r2, (x + .5 - cx) ** 2 + (y + .5 - cy) ** 2);
+    const f = size * .46 / Math.sqrt(r2), c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.imageSmoothingQuality = 'high';
+    g.drawImage(a, size / 2 - cx * f, size / 2 - cy * f, w * f, h * f);
+    return c.toDataURL('image/png');
+  } finally { URL.revokeObjectURL(url); }
+}
 const errMsg = e => (e && (e.message || e.error_description)) || String(e);
 
 /* ============================== SUPABASE ============================== */
@@ -272,6 +301,11 @@ const api = {
   async getPlanPath(floor){
     const {data} = await sb.from('plans').select('path').eq('theater_id', cur.id).eq('floor', floor).maybeSingle();
     return data ? data.path : null;
+  },
+  async setLogo(theaterId, logo){   // logo: small data URL, or null for none
+    const {data, error} = await sb.from('theaters').update({logo}).eq('id', theaterId).select('id');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('Only an administrator can change the logo.');
   },
   async setPlan(theaterId, floor, file){
     const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -345,6 +379,9 @@ async function loadTheaters(){
 }
 
 function renderHeader(){
+  const logo = $('#theaterLogo');
+  logo.hidden = !cur.logo;
+  if (cur.logo) logo.src = cur.logo; else logo.removeAttribute('src');
   $('#theaterName').textContent = cur.name;
   document.title = cur.name + ' — Maintenance Log';
   const sel = $('#theaterSel');
@@ -646,6 +683,12 @@ async function openTicket(id){
 /* ============================== ADMIN PANEL ============================== */
 async function openAdmin(){
   const dlg = $('#adminDlg');
+  const setLogo = async (box, logo) => {   // updates in place, so unsaved name/area edits stay
+    await api.setLogo(box.dataset.tid, logo);
+    await loadTheaters(); renderHeader();
+    const im = $('.tLogo', box); im.hidden = !logo; if (logo) im.src = logo;
+    $('[data-act=clearLogo]', box).hidden = !logo;
+  };
   const draw = async () => {
     await loadTheaters();
     const {data:profs} = await sb.from('profiles').select('*').order('created_at');
@@ -654,6 +697,9 @@ async function openAdmin(){
 
       '<div class="sec"><h3>Theaters</h3>' + theaters.map(t =>
         '<div class="box" data-tid="' + t.id + '"><h4>' + esc(t.name) + '</h4>' +
+        '<label class="f">Logo</label><div class="inline" style="align-items:center"><img class="logo tLogo" alt="Current logo"' + (t.logo ? ' src="' + esc(t.logo) + '"' : ' hidden') + '>' +
+        '<label class="btn small">Choose logo<input type="file" accept="image/*" hidden data-logo></label>' +
+        '<button class="btn small ghost" data-act="clearLogo"' + (t.logo ? '' : ' hidden') + '>Remove logo</button></div>' +
         '<label class="f">Name</label><input class="tName" value="' + esc(t.name) + '">' +
         '<label class="f">Areas (one per line)</label><textarea class="tAreas" rows="5">' + esc((t.areas || []).join('\n')) + '</textarea>' +
         '<div class="inline" style="margin-top:10px"><button class="btn small primary" data-act="saveTheater">Save</button>' +
@@ -677,6 +723,12 @@ async function openAdmin(){
       '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own.</p></div></div></div>';
 
     dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    dlg.querySelectorAll('[data-logo]').forEach(inp => inp.onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const box = e.target.closest('.box'); e.target.value = '';
+      try { toast('Saving logo…'); await setLogo(box, await logoToDataUrl(f)); toast('Logo updated'); }
+      catch (err) { toast('Logo not changed: ' + errMsg(err)); }
+    });
     dlg.querySelectorAll('[data-plan]').forEach(inp => inp.onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       const tid = e.target.closest('.box').dataset.tid;
@@ -694,6 +746,8 @@ async function openAdmin(){
         const name = $('.tName', box).value.trim(); if (!name) return toast('Name required');
         const {error} = await sb.from('theaters').update({name, areas}).eq('id', box.dataset.tid); if (error) throw error;
         toast('Saved'); await draw(); renderHeader();
+      } else if (act === 'clearLogo'){
+        await setLogo(box, null); toast('Logo removed');
       } else if (act === 'clearPlan'){
         await api.clearPlan(box.dataset.tid, +e.target.dataset.floor); urlCache.clear(); toast('Plan cleared');
       } else if (act === 'addTheater'){
