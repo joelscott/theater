@@ -99,7 +99,7 @@ function matGroups(list){
 function matPage(p, labor){
   const main = R.mats.filter(m => !m.optional), opt = R.mats.filter(m => m.optional), t = matTotals(main, p.materials_tax), o = matTotals(opt, p.materials_tax);
   const bought = sum(R.costs.filter(c => c.kind === 'materials'), c => c.amount), un = main.filter(m => m.unit_price == null).length;
-  return '<p class="hint">Estimated cost of materials. Tap a group to see what’s in it.' + (main.length ? ' <a class="ilink" data-act="estimate" role="button" tabindex="0">Open as a document</a>' : '') + '</p>' +
+  return '<p class="hint">Estimated cost of materials. Tap a group to see what’s in it. Prices may change depending on when we order.' + (main.length ? ' <a class="ilink" data-act="estimate" role="button" tabindex="0">Open as a document</a>' : '') + '</p>' +
     (main.length ? matGroups(main) + '<dl class="mtot"><div><dt>Materials</dt><dd>' + money(t.sub) + '</dd></div><div><dt>Sales tax (' + +p.materials_tax + '%)</dt><dd>' + money(t.tax) + '</dd></div>' +
       '<div class="big"><dt>Materials total' + (un ? ' (' + un + ' not priced yet)' : '') + '</dt><dd>' + money(t.total) + '</dd></div><div><dt>Labor quoted</dt><dd>' + money(labor) + '</dd></div><div class="big"><dt>Labor and materials</dt><dd>' + money(cents(labor + t.total)) + '</dd></div>' +
       (bought ? '<div><dt>Spent on materials so far</dt><dd>' + money(bought) + '</dd></div>' : '') + '</dl>' : '<div class="empty">No materials listed yet.</div>') +
@@ -123,7 +123,7 @@ function rEstimate(){
     '<h2>Materials estimate</h2><p><b>' + esc(cur.name) + '</b><br>' + esc(p.name) + (p.materials_ref ? '<br>' + esc(p.materials_ref) : '') + '</p>' +
     '<table>' + head + table(main) + '<tbody class="tot"><tr><td colspan="3">Materials</td><td class="n">' + money(t.sub) + '</td></tr><tr><td colspan="3">Sales tax (' + +p.materials_tax + '%)</td><td class="n">' + money(t.tax) + '</td></tr><tr class="et"><td colspan="3">Total</td><td class="n">' + money(t.total) + '</td></tr></tbody></table>' +
     (opt.length ? '<h3>Optional, not in the total</h3><table>' + head + table(opt) + '<tbody class="tot"><tr><td colspan="3">With tax, this would add</td><td class="n">' + money(o.total) + '</td></tr></tbody></table>' : '') +
-    '<p class="hint">Materials only. This is an estimate; store prices change, so amounts are confirmed before ordering.</p></div>';
+    '<p class="hint">This estimate is for materials only; labor is quoted separately. Prices may change depending on when we order.</p></div>';
   $('[data-close]', dlg).onclick = () => dlg.close();
   $('#estPrint', dlg).onclick = () => window.print();
   dlg.showModal(); dlg.scrollTop = 0;
