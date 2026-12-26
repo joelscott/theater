@@ -167,12 +167,12 @@ async function rRender(){
   const tools = rAdmin() ? '<button class="btn small ghost" data-act="newProject">+ New project</button>' : '';
   if (!p){ box.innerHTML = '<div class="empty">No renovation projects yet.</div><p>' + tools + '</p>'; rWire(box, null); return; }
 
-  const live = R.items.filter(i => !i.archived_at), priced = live.filter(i => +i.quoted > 0);
-  const orig = sum(live.filter(i => !i.is_added), i => i.quoted), extra = sum(live.filter(i => i.is_added), i => i.quoted), quoted = orig + extra;
-  const pct = quoted ? Math.round(sum(priced, i => i.quoted * i.percent) / quoted) : (live.length ? Math.round(sum(live, i => i.percent) / live.length) : 0);
+  const live = R.items.filter(i => !i.archived_at), base = live.filter(i => !i.optional), priced = base.filter(i => +i.quoted > 0), optSum = sum(live.filter(i => i.optional), i => i.quoted);   // optional work stays out of every total
+  const orig = sum(base.filter(i => !i.is_added), i => i.quoted), extra = sum(base.filter(i => i.is_added), i => i.quoted), quoted = orig + extra;
+  const pct = quoted ? Math.round(sum(priced, i => i.quoted * i.percent) / quoted) : (base.length ? Math.round(sum(base, i => i.percent) / base.length) : 0);
   const spent = sum(R.costs, c => c.amount), iss = openIssues().filter(l => !l.item_id || (rItem(l.item_id) && !rItem(l.item_id).archived_at));
   const by = Object.keys(R_COST).map(k => [k, sum(R.costs.filter(c => c.kind === k), c => c.amount)]).filter(x => x[1]);
-  const n = s => live.filter(i => i.status === s).length;
+  const n = s => base.filter(i => i.status === s).length;
 
   const mt = matTotals(R.mats.filter(m => !m.optional), p.materials_tax), hasMat = R.mats.some(m => !m.optional);
   const matText = i => { const e = itemMat(i); return e ? ' · est. materials ' + money(e.amt) + (e.optional ? ' (optional)' : '') : ''; };
@@ -181,11 +181,11 @@ async function rRender(){
     const areas = [...new Set(live.map(i => i.area))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
     body = (iss.length ? '<div class="rissues"><h3>Open issues</h3>' + await logList(iss, true) + '</div>' : '') + areas.map(a => {
       const list = live.filter(i => i.area === a);
-      return '<h3 class="rarea">' + esc(a) + ' <small>' + money(sum(list, i => i.quoted)) + (hasMat ? ' labor' : ' quoted') + '</small></h3>' + list.map(i => {
+      return '<h3 class="rarea">' + esc(a) + ' <small>' + money(sum(list.filter(i => !i.optional), i => i.quoted)) + (hasMat ? ' labor' : ' quoted') + '</small></h3>' + list.map(i => {
         const c = R.costs.filter(x => x.item_id === i.id), k = openIssues(i.id).length;
         return '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:' + R_STATUS[i.status].color + '"><div class="bar"></div><div class="body"><div class="row1">' + statusBadge(i.status) + '<h3>' + esc(i.title) + '</h3></div>' +
           '<div class="rprog">' + bar(i.percent, R_STATUS[i.status].color) + '<span>' + i.percent + '%</span></div>' +
-          '<div class="meta">' + (hasMat ? 'Labor ' : 'Quoted ') + money(i.quoted) + matText(i) + (i.is_added ? ' · added work' : '') + (c.length ? ' · spent ' + money(sum(c, x => x.amount)) : '') + (k ? ' · <b class="badtxt">⚠ ' + k + (k === 1 ? ' open issue' : ' open issues') + '</b>' : '') + '</div></div></article>';
+          '<div class="meta">' + (hasMat ? 'Labor ' : 'Quoted ') + money(i.quoted) + matText(i) + (i.optional ? ' · <b>optional, not in the total</b>' : i.is_added ? ' · added work' : '') + (c.length ? ' · spent ' + money(sum(c, x => x.amount)) : '') + (k ? ' · <b class="badtxt">⚠ ' + k + (k === 1 ? ' open issue' : ' open issues') + '</b>' : '') + '</div></div></article>';
       }).join('');
     }).join('') + (live.length ? '' : '<div class="empty">No items yet.</div>') + (rAdmin() ? '<p><button class="btn primary" data-act="newItem">+ Add item</button></p>' : '');
   } else if (R.tab === 'updates') body = '<p class="hint">Everything logged on this project, newest first.</p>' + entryForm() + await logList(R.log, true);
@@ -200,8 +200,8 @@ async function rRender(){
 
   const keep = rSnapshot(box);
   box.innerHTML = '<div class="rhead"><div><h2>' + esc(p.name) + (p.archived_at ? ' <small>(archived)</small>' : '') + '</h2><p class="hint">' + esc(p.summary) + '</p></div><div class="inline">' + pick + (rAdmin() ? '<button class="btn small ghost" data-act="editProject">Edit project</button>' : '') + tools + '</div></div>' +
-    '<div class="rstats"><div class="rstat"><span>Overall progress</span><b>' + pct + '%</b>' + bar(pct) + '<small>' + n('done') + ' of ' + live.length + ' items done · ' + n('in_progress') + ' in progress' + (n('on_hold') ? ' · ' + n('on_hold') + ' on hold' : '') + '</small></div>' +
-    '<div class="rstat"><span>' + (hasMat ? 'Labor quoted' : 'Quoted') + '</span><b>' + money(quoted) + '</b><small>' + (extra ? money(orig) + ' original + ' + money(extra) + ' added work' : 'Original quote') + (live.some(i => i.quoted == null) ? ' · ' + live.filter(i => i.quoted == null).length + ' not priced yet' : '') + '</small></div>' +
+    '<div class="rstats"><div class="rstat"><span>Overall progress</span><b>' + pct + '%</b>' + bar(pct) + '<small>' + n('done') + ' of ' + base.length + ' items done · ' + n('in_progress') + ' in progress' + (n('on_hold') ? ' · ' + n('on_hold') + ' on hold' : '') + '</small></div>' +
+    '<div class="rstat"><span>' + (hasMat ? 'Labor quoted' : 'Quoted') + '</span><b>' + money(quoted) + '</b><small>' + (extra ? money(orig) + ' original + ' + money(extra) + ' added work' : 'Original quote') + (base.some(i => i.quoted == null) ? ' · ' + base.filter(i => i.quoted == null).length + ' not priced yet' : '') + (optSum ? ' · ' + money(optSum) + ' optional, not included' : '') + '</small></div>' +
     (hasMat ? '<div class="rstat"><span>Materials estimate</span><b>' + money(mt.total) + '</b><small>With tax · ' + money(cents(quoted + mt.total)) + ' with labor</small></div>' : '') +
     '<div class="rstat"><span>Spent so far</span><b>' + money(spent) + '</b><small>' + (by.length ? by.map(x => R_COST[x[0]] + ' ' + money(x[1])).join(' · ') : 'No costs logged yet') + '</small></div>' +
     '<div class="rstat"><span>Open issues</span><b class="' + (iss.length ? 'badtxt' : '') + '">' + iss.length + '</b><small>' + (R.log[0] ? 'Last update ' + ago(R.log[0].created_at) : 'No updates yet') + '</small></div></div>' +
@@ -321,7 +321,7 @@ async function rDrawItem(id){
   const dlg = $('#renoDlg'), i = rItem(id); if (!i){ dlg.close(); return; }
   const log = R.log.filter(l => l.item_id === id), costs = R.costs.filter(c => c.item_id === id), docs = R.docs.filter(d => d.item_id === id && !d.archived_at);
   const logHtml = await logList(log), docHtml = await docList(docs), spent = sum(costs, c => c.amount), keep = rSnapshot(dlg), em = itemMat(i);
-  dlg.innerHTML = '<div class="dlgform"><div class="dhead"><div><h2>' + esc(i.title) + '</h2><span class="meta">' + esc(i.area) + (i.is_added ? ' · added work' : '') + (i.archived_at ? ' · archived' : '') + '</span></div><button class="x" data-close aria-label="Close">✕</button></div>' +
+  dlg.innerHTML = '<div class="dlgform"><div class="dhead"><div><h2>' + esc(i.title) + '</h2><span class="meta">' + esc(i.area) + (i.optional ? ' · optional, not in the total' : i.is_added ? ' · added work' : '') + (i.archived_at ? ' · archived' : '') + '</span></div><button class="x" data-close aria-label="Close">✕</button></div>' +
     (i.scope ? '<p>' + esc(i.scope) + '</p>' : '') +
     (rAdmin() ? '<div class="inline"><div><label class="f" for="iStatus">Status</label><select id="iStatus">' + opts(R_STATUS, i.status) + '</select></div>' +
       '<div style="flex:2 1 220px"><label class="f" for="iPct">Percent complete: <span id="iPctN">' + i.percent + '%</span></label><input id="iPct" type="range" min="0" max="100" step="5" value="' + i.percent + '"></div></div>'
@@ -358,7 +358,7 @@ async function rDrawItem(id){
 const rItemFields = i => '<label class="f" for="nTitle">Item</label><input id="nTitle" data-keep maxlength="140" value="' + esc(i.title) + '" placeholder="e.g. Sound wall">' +
   '<div class="inline"><div><label class="f" for="nArea">Area</label><input id="nArea" data-keep list="rAreas" value="' + esc(i.area) + '"><datalist id="rAreas">' + [...new Set(R.items.map(x => x.area))].map(a => '<option value="' + esc(a) + '">').join('') + '</datalist></div>' +
   '<div><label class="f" for="nQuote">Quoted price</label><input id="nQuote" data-keep inputmode="decimal" value="' + (i.quoted == null ? '' : i.quoted) + '" placeholder="Blank if not priced yet"></div>' +
-  '<div><label class="f" for="nAdded">Part of</label><select id="nAdded" data-keep><option value="">Original quote</option><option value="1"' + (i.is_added ? ' selected' : '') + '>Added work</option></select></div></div>' +
+  '<div><label class="f" for="nAdded">Part of</label><select id="nAdded" data-keep><option value="">Original quote</option><option value="1"' + (i.is_added && !i.optional ? ' selected' : '') + '>Added work</option><option value="opt"' + (i.optional ? ' selected' : '') + '>Optional, not in the total</option></select></div></div>' +
   '<div class="inline"><div><label class="f" for="nMat">Estimated materials come from</label><select id="nMat" data-keep><option value="">None</option>' + [...new Set(R.mats.map(m => m.grp).concat(i.mat_grp || []))].map(g => '<option' + (g === i.mat_grp ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></div>' +
   '<div><label class="f" for="nShare">Share of that group (%)</label><input id="nShare" data-keep inputmode="decimal" value="' + (i.mat_share == null ? 100 : +i.mat_share) + '"></div></div>' +
   '<label class="f" for="nScope">What the work includes</label><textarea id="nScope" data-keep rows="3">' + esc(i.scope) + '</textarea>';
@@ -366,7 +366,7 @@ function rReadItem(box){
   const title = $('#nTitle', box).value.trim(); if (!title) throw new Error('Give the item a name');
   const quoted = parseMoney($('#nQuote', box).value, true); if (quoted < 0) throw new Error('A quoted price can’t be negative');
   const mat_share = parseMoney($('#nShare', box).value); if (mat_share < 0 || mat_share > 100) throw new Error('The share must be between 0 and 100');
-  return {title, quoted, mat_grp:$('#nMat', box).value || null, mat_share, area:$('#nArea', box).value.trim() || 'General', is_added:!!$('#nAdded', box).value, scope:$('#nScope', box).value.trim()};
+  return {title, quoted, mat_grp:$('#nMat', box).value || null, mat_share, area:$('#nArea', box).value.trim() || 'General', is_added:!!$('#nAdded', box).value, optional:$('#nAdded', box).value === 'opt', scope:$('#nScope', box).value.trim()};
 }
 function rFormDlg(title, fields, saveLabel, onSave, extra){
   const dlg = $('#renoDlg'); dlg._pending = []; dlg.onclick = null; dlg.onkeydown = null;
