@@ -236,7 +236,8 @@ async function signed(bucket, path){
 
 const fromRow = r => ({id:r.id, theaterId:r.theater_id, title:r.title, description:r.description, priority:r.priority, area:r.area,
   reportedBy:r.reported_by, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, fixedAt:r.fixed_at,
-  notes:r.notes || [], photos:r.photos || [], pin:r.pin || null});
+  notes:r.notes || [], photos:r.photos || [], pin:r.pin || null,
+  addedBy:r.created_by_name || '', fixedBy:r.fixed_by_name || ''});   // set by the database from the login; never sent back
 const toRow = t => ({id:t.id, theater_id:t.theaterId, title:t.title, description:t.description, priority:t.priority, area:t.area,
   reported_by:t.reportedBy, status:t.status, created_at:t.createdAt, updated_at:t.updatedAt, fixed_at:t.fixedAt,
   notes:t.notes, photos:t.photos, pin:t.pin});
@@ -250,8 +251,9 @@ const api = {
   },
   async saveTicket(t){ const {error} = await sb.from('tickets').upsert(toRow(t)); if (error) throw error; },
   async deleteTicket(t){
+    const {data, error} = await sb.from('tickets').delete().eq('id', t.id).select('id'); if (error) throw error;
+    if (!data || !data.length) throw new Error('Only an administrator can delete tickets.');
     if (t.photos.length) await sb.storage.from('photos').remove(t.photos);
-    const {error} = await sb.from('tickets').delete().eq('id', t.id); if (error) throw error;
   },
   async getPlanPath(floor){
     const {data} = await sb.from('plans').select('path').eq('theater_id', cur.id).eq('floor', floor).maybeSingle();
@@ -381,7 +383,7 @@ function visible(){
   if (F.prio !== 'all') list = list.filter(t => t.priority === F.prio);
   if (F.q){
     const q = F.q.toLowerCase();
-    list = list.filter(t => [t.title, t.description, t.area, t.reportedBy].concat(t.notes.map(n => n.text)).join(' ').toLowerCase().includes(q));
+    list = list.filter(t => [t.title, t.description, t.area, t.reportedBy, t.addedBy, t.fixedBy].concat(t.notes.map(n => n.text)).join(' ').toLowerCase().includes(q));
   }
   const byDate = (a, b) => new Date(a.createdAt) - new Date(b.createdAt);
   if (view === 'fixed') list.sort((a, b) => new Date(b.fixedAt) - new Date(a.fixedAt));
@@ -398,8 +400,10 @@ function card(t){
   if (t.pin) bits.push('📍 Floor ' + t.pin.floor);
   if (t.photos.length) bits.push('📷 ' + t.photos.length);
   if (n) bits.push('💬 ' + n);
-  bits.push(view === 'open' ? 'opened ' + ago(t.createdAt) : 'fixed ' + ago(t.fixedAt));
-  if (t.reportedBy) bits.push('by ' + esc(t.reportedBy));
+  if (view === 'open') bits.push('opened ' + ago(t.createdAt));
+  else bits.push('fixed ' + ago(t.fixedAt) + (t.fixedBy ? ' by ' + esc(t.fixedBy) : ''));
+  if (t.reportedBy) bits.push('reported by ' + esc(t.reportedBy));
+  if (t.addedBy && t.addedBy !== t.reportedBy) bits.push('added by ' + esc(t.addedBy));
   return '<article class="card" data-id="' + t.id + '" style="--pc:' + p.color + '"><div class="bar"></div><div class="body">' +
     '<div class="row1"><span class="badge" style="background:' + p.color + '">' + p.label + '</span><h3>' + esc(t.title) + '</h3></div>' +
     '<div class="meta">' + bits.join(' · ') + '</div>' +
@@ -480,6 +484,7 @@ async function openTicket(id){
   const dlg = $('#ticketDlg');
   dlg.innerHTML = '<div class="dlgform">' +
     '<div class="dhead"><h2>' + (isNew ? 'New ticket' : (d.status === 'fixed' ? 'Archived ticket' : 'Ticket')) + '</h2><button class="x" data-close>✕</button></div>' +
+    (isNew ? '' : '<p class="hint">Added ' + fmt(d.createdAt) + (d.addedBy ? ' by ' + esc(d.addedBy) : '') + (d.status === 'fixed' && d.fixedAt ? '<br>Fixed ' + fmt(d.fixedAt) + (d.fixedBy ? ' by ' + esc(d.fixedBy) : '') : '') + '</p>') +
     '<label class="f" for="fTitle">What needs fixing?</label><input id="fTitle" maxlength="140" placeholder="e.g. Theater 2 seat 14 broken">' +
     '<label class="f" for="fDesc">Details</label><textarea id="fDesc" rows="3" placeholder="What happened, what it looks like, anything unsafe…"></textarea>' +
     '<div class="grid3"><div><label class="f" for="fPrio">Priority</label><select id="fPrio">' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('') + '</select></div>' +
@@ -492,7 +497,7 @@ async function openTicket(id){
     (isNew ? '<textarea id="fFirstNote" rows="2" placeholder="Optional first note"></textarea>' :
       '<ul class="notes" id="noteList"></ul><div class="addnote"><input id="fNewNote" placeholder="Add a note (what you tried, parts ordered…)"><button class="btn" id="addNoteBtn">Add</button></div>') +
     '<div class="foot">' +
-    (isNew ? '' : (d.status === 'open' ? '<button class="btn" id="fixBtn">✓ Mark fixed</button>' : '<button class="btn" id="restoreBtn">↩ Restore to open list</button><button class="btn danger" id="delBtn">Delete forever</button>')) +
+    (isNew ? '' : (d.status === 'open' ? '<button class="btn" id="fixBtn">✓ Mark fixed</button>' : '<button class="btn" id="restoreBtn">↩ Restore to open list</button>' + (me.role === 'admin' ? '<button class="btn danger" id="delBtn">Delete forever</button>' : ''))) +
     '<span class="grow"></span><button class="btn ghost" data-close>' + (isNew ? 'Cancel' : 'Close') + '</button><button class="btn primary" id="saveBtn">' + (isNew ? 'Create ticket' : 'Save changes') + '</button></div></div>';
 
   const g = s => $(s, dlg);
@@ -568,7 +573,7 @@ async function openTicket(id){
     collect();
     if (isNew){
       const first = g('#fFirstNote').value.trim();
-      if (first) d.notes.push({id:uid(), text:first, author:d.reportedBy, at:now()});
+      if (first) d.notes.push({id:uid(), text:first, author:me.display_name || me.email || '', at:now()});
       await persist(); notifyNewTicket(d); toast('Ticket created');
     } else { await persist(); toast('Saved'); }
     dlg.close();
@@ -577,7 +582,7 @@ async function openTicket(id){
   if (an) an.onclick = guard(async () => {
     const v = g('#fNewNote').value.trim(); if (!v) return;
     if (!needTitle()) return;
-    collect(); d.notes.push({id:uid(), text:v, author:d.reportedBy, at:now()});
+    collect(); d.notes.push({id:uid(), text:v, author:me.display_name || me.email || '', at:now()});
     g('#fNewNote').value = ''; await persist(); refreshNotes();
   });
   const fx = g('#fixBtn');
