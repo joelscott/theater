@@ -134,6 +134,10 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 .mgrp summary small{color:var(--mute);font-size:14px;margin-left:8px}.mgrp .rrows{margin:0;border-top:1px solid var(--line)}.mgrp .rrows li:last-child{border-bottom:0}
 .mtot{margin:14px 0 0;padding:0 14px}.mtot div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.mtot dt{color:var(--mute)}.mtot dd{margin:0;font-variant-numeric:tabular-nums}
 .mtot .big{border-top:1px solid var(--line);font-weight:600;font-size:18px;padding:9px 0}.mtot .big dt{color:inherit}
+.est h2{margin:0}.est h3{margin:22px 0 8px;font-size:17px}.est table{width:100%;border-collapse:collapse;font-size:14.5px}.est th,.est td{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.est .n{text-align:right;padding-right:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.est small{display:block;color:var(--mute);font-size:13px}.est small.u{display:inline}.est thead th{color:var(--mute);font-weight:600;font-size:13px}.est .eg th{padding-top:16px;font-size:16px}.est .tot td{border-bottom:0;padding:5px 0}.est .et td{font-weight:700;font-size:18px;border-top:2px solid var(--ink);padding-top:8px}
+@media screen and (max-width:560px){.est thead{display:none}.est tr{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0}.est th,.est td{border:0!important;padding:0!important}.est tr>:first-child{flex:1}.est .ir td:first-child{flex:1 1 100%}.est .ir td:nth-child(2){flex:1}.est .ir td:nth-child(3){margin-right:22px;color:var(--mute)}.est .ir td:nth-child(3):before{content:"× "}.est .eg{padding-top:18px}.est .tot tr{border:0;padding:4px 0}.est .tot .et{border-top:2px solid var(--ink);padding-top:9px}}
+@media print{@page{margin:12mm}.est table{font-size:12px}.est small{font-size:11px}.est th,.est td{padding-top:3px;padding-bottom:3px}.est .eg th{padding-top:9px;font-size:13px}.est .et td{font-size:15px}.est h3,.est .eg{break-after:avoid}:root{--bg:#fff;--ink:#000;--mute:#444;--card:#fff;--line:#bbb}body:has(#estDlg[open])>*:not(#estDlg){display:none!important}body:has(#estDlg[open]) #estDlg{position:static;width:auto;max-width:none;max-height:none;overflow:visible;border:0;margin:0}#estDlg::backdrop{display:none}.noprint{display:none!important}.est tr{break-inside:avoid}}
 ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 .redit{margin-top:20px}.redit summary{cursor:pointer;font-weight:600}#renoDlg input[type=range]{padding:0;accent-color:var(--accent)}.rform{margin-top:8px}.rfoot{margin-top:22px}
 [hidden]{display:none!important}
@@ -202,6 +206,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 <dialog id="ticketDlg"></dialog>
 <dialog id="pinDlg" class="wide"></dialog>
 <dialog id="renoDlg"></dialog>
+<dialog id="estDlg"></dialog>
 <dialog id="adminDlg" class="wide"></dialog>
 <dialog id="pwDlg"></dialog>
 <dialog id="photoDlg"><img id="bigPhoto" alt="Photo"></dialog>
@@ -209,7 +214,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="renovation.js?v=2"></script>
+<script src="renovation.js?v=3"></script>
 <script>
 'use strict';
 /* ============================== CONFIG ============================== */
