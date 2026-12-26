@@ -1,7 +1,7 @@
 'use strict';
 /* Renovation tracker. Loaded after index.html's main script and uses its helpers ($, esc, sb, me, cur, toast…).
    Only admins and the theater's owner can read this data; only admins can change it. The database enforces both. */
-const R = {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'};
+const R = {projects:[], id:null, items:[], log:[], costs:[], docs:[], mats:[], matOpen:new Set(), tab:'items'};
 const R_STATUS = {
   not_started:{label:'Not started', color:'#7a8b99'}, in_progress:{label:'In progress', color:'#1e88e5'},
   on_hold:{label:'On hold', color:'#b45309'}, done:{label:'Done', color:'#2e7d32'}
@@ -30,10 +30,10 @@ function parseMoney(v, blankOk){
 async function rLoad(){
   R.projects = ok(await sb.from('projects').select('*').eq('theater_id', cur.id).order('created_at'));
   if (!rProject()) R.id = (R.projects.find(p => !p.archived_at) || R.projects[0] || {}).id || null;
-  if (!R.id){ R.items = R.log = R.costs = R.docs = []; return; }
+  if (!R.id){ R.items = R.log = R.costs = R.docs = R.mats = []; return; }
   const get = (t, col, asc) => sb.from(t).select('*').eq('project_id', R.id).order(col, {ascending:asc});
-  const [i, l, c, d] = await Promise.all([get('project_items', 'sort', true), get('project_log', 'created_at', false), get('project_costs', 'spent_on', false), get('project_docs', 'created_at', false)]);
-  R.items = ok(i); R.log = ok(l); R.costs = ok(c); R.docs = ok(d);
+  const [i, l, c, d, m] = await Promise.all([get('project_items', 'sort', true), get('project_log', 'created_at', false), get('project_costs', 'spent_on', false), get('project_docs', 'created_at', false), get('project_materials', 'sort', true)]);
+  R.items = ok(i); R.log = ok(l); R.costs = ok(c); R.docs = ok(d); R.mats = ok(m);
 }
 async function rRefresh(){
   const box = $('#renoSec');
@@ -81,6 +81,51 @@ async function docList(list, showItem){
     (showItem && d.item_id ? ' · ' + esc(rItemName(d.item_id)) : '') + '</div></div>' +
     (rAdmin() ? '<button class="btn small ghost" data-archdoc="' + d.id + '">' + (d.archived_at ? 'Restore' : 'Archive') + '</button>' + (d.archived_at ? '<button class="btn small danger" data-deldoc="' + d.id + '">Delete forever</button>' : '') : '') + '</li>').join('') + '</ul>';
 }
+/* ---------- materials ---------- */
+const cents = n => Math.round(n * 100) / 100;
+const matAmt = m => cents((+m.unit_price || 0) * m.qty);
+const matTotals = (list, taxPct) => { const sub = cents(sum(list, matAmt)), tax = cents(sub * taxPct / 100); return {sub, tax, total:cents(sub + tax)}; };
+function matRows(list){
+  return '<ul class="rrows">' + list.map(m => '<li><div class="grow"><b>' + esc(m.name) + '</b><div class="nm">' + (+m.qty).toLocaleString('en-US') + ' × ' + money(m.unit_price) + (m.unit ? ' per ' + esc(m.unit) : '') + (m.source ? ' · ' + esc(m.source) : '') + '</div>' +
+    (m.detail ? '<div class="nm">' + esc(m.detail) + '</div>' : '') + '</div><span class="amt">' + (m.unit_price == null ? 'Not priced' : money(matAmt(m))) + '</span>' +
+    (rAdmin() ? '<button class="btn small ghost" data-editmat="' + m.id + '" aria-label="Edit ' + esc(m.name) + '">Edit</button>' : '') + '</li>').join('') + '</ul>';
+}
+function matGroups(list){
+  return [...new Set(list.map(m => m.grp))].map(g => {
+    const x = list.filter(m => m.grp === g);
+    return '<details class="mgrp" data-grp="' + esc(g) + '"' + (R.matOpen.has(g) ? ' open' : '') + '><summary><span class="grow"><b>' + esc(g) + '</b><small>' + x.length + (x.length === 1 ? ' item' : ' items') + '</small></span><span class="amt">' + money(cents(sum(x, matAmt))) + '</span></summary>' + matRows(x) + '</details>';
+  }).join('');
+}
+function matPage(p, labor){
+  const main = R.mats.filter(m => !m.optional), opt = R.mats.filter(m => m.optional), t = matTotals(main, p.materials_tax), o = matTotals(opt, p.materials_tax);
+  const bought = sum(R.costs.filter(c => c.kind === 'materials'), c => c.amount), un = main.filter(m => m.unit_price == null).length;
+  return '<p class="hint">Estimated cost of materials. Tap a group to see what’s in it.</p>' +
+    (main.length ? matGroups(main) + '<dl class="mtot"><div><dt>Materials</dt><dd>' + money(t.sub) + '</dd></div><div><dt>Sales tax (' + +p.materials_tax + '%)</dt><dd>' + money(t.tax) + '</dd></div>' +
+      '<div class="big"><dt>Materials total' + (un ? ' (' + un + ' not priced yet)' : '') + '</dt><dd>' + money(t.total) + '</dd></div><div><dt>Labor quoted</dt><dd>' + money(labor) + '</dd></div><div class="big"><dt>Labor and materials</dt><dd>' + money(cents(labor + t.total)) + '</dd></div>' +
+      (bought ? '<div><dt>Spent on materials so far</dt><dd>' + money(bought) + '</dd></div>' : '') + '</dl>' : '<div class="empty">No materials listed yet.</div>') +
+    (opt.length ? '<h3>Optional, not in the total</h3>' + matGroups(opt) + '<p class="hint">Adding ' + (opt.length === 1 ? 'this' : 'these') + ' would add ' + money(o.total) + ' with tax.</p>' : '') +
+    (rAdmin() ? '<p><button class="btn primary" data-act="newMat">+ Add material</button></p>' : '');
+}
+function rMatForm(m){
+  const x = m || {grp:'', name:'', detail:'', qty:1, unit:'each', unit_price:null, source:'', optional:false};
+  const dlg = rFormDlg(m ? 'Edit material' : 'Add a material', '<label class="f" for="mName">Material</label><input id="mName" maxlength="140" value="' + esc(x.name) + '" placeholder="e.g. Drywall, 1/2 in">' +
+    '<div class="inline"><div><label class="f" for="mQty">Quantity</label><input id="mQty" inputmode="decimal" value="' + +x.qty + '"></div><div><label class="f" for="mUnit">Unit</label><input id="mUnit" value="' + esc(x.unit) + '" placeholder="sheet, box, tube"></div>' +
+    '<div><label class="f" for="mPrice">Price per unit, before tax</label><input id="mPrice" inputmode="decimal" value="' + (x.unit_price == null ? '' : x.unit_price) + '" placeholder="Blank if not priced yet"></div></div>' +
+    '<div class="inline"><div><label class="f" for="mGrp">Group</label><input id="mGrp" list="mGrps" value="' + esc(x.grp) + '" placeholder="What it’s for"><datalist id="mGrps">' + [...new Set(R.mats.map(y => y.grp))].map(g => '<option value="' + esc(g) + '">').join('') + '</datalist></div>' +
+    '<div><label class="f" for="mSrc">Store or source</label><input id="mSrc" value="' + esc(x.source) + '"></div><div><label class="f" for="mOpt">Counts toward the total?</label><select id="mOpt"><option value="">Yes</option><option value="1"' + (x.optional ? ' selected' : '') + '>No, optional</option></select></div></div>' +
+    '<label class="f" for="mDet">Details (optional)</label><input id="mDet" value="' + esc(x.detail) + '">', m ? 'Save' : 'Add material', async d => {
+    const v = {name:$('#mName', d).value.trim(), qty:parseMoney($('#mQty', d).value), unit:$('#mUnit', d).value.trim(), unit_price:parseMoney($('#mPrice', d).value, true), grp:$('#mGrp', d).value.trim() || 'General', source:$('#mSrc', d).value.trim(), optional:!!$('#mOpt', d).value, detail:$('#mDet', d).value.trim()};
+    if (!v.name) throw new Error('Give the material a name');
+    if (v.qty < 0 || v.unit_price < 0) throw new Error('Quantity and price can’t be negative');
+    if (m) changed(await sb.from('project_materials').update(v).eq('id', m.id).select('id'));
+    else ok(await sb.from('project_materials').insert({...v, project_id:R.id, sort:Math.max(0, ...R.mats.map(y => y.sort)) + 10}));
+    R.matOpen.add(v.grp);
+  }, m ? '<button class="btn danger" id="mDel">Delete</button>' : '');
+  if (m) $('#mDel', dlg).onclick = rGuard(async () => {
+    if (!confirm('Delete “' + m.name + '” from the materials list? This cannot be undone.')) return;
+    changed(await sb.from('project_materials').delete().eq('id', m.id).select('id')); dlg.close(); await rRefresh(); toast('Deleted');
+  });
+}
 const costForm = () => !rAdmin() ? '' : '<div class="box rform"><div class="inline"><div><label class="f" for="cDesc">What was it for?</label><input id="cDesc" data-keep placeholder="e.g. Drywall, 40 sheets"></div>' +
   '<div><label class="f" for="cKind">Type</label><select id="cKind" data-keep>' + opts(R_COST, 'materials') + '</select></div><div><label class="f" for="cAmt">Amount</label><input id="cAmt" data-keep inputmode="decimal" placeholder="$"></div>' +
   '<div><label class="f" for="cDay">Date</label><input id="cDay" data-keep type="date" value="' + localDay() + '"></div><button class="btn" data-act="addCost">Add cost</button></div></div>';
@@ -107,6 +152,7 @@ async function rRender(){
   const by = Object.keys(R_COST).map(k => [k, sum(R.costs.filter(c => c.kind === k), c => c.amount)]).filter(x => x[1]);
   const n = s => live.filter(i => i.status === s).length;
 
+  const mt = matTotals(R.mats.filter(m => !m.optional), p.materials_tax), hasMat = R.mats.some(m => !m.optional);
   let body = '';
   if (R.tab === 'items'){
     const areas = [...new Set(live.map(i => i.area))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
@@ -120,6 +166,7 @@ async function rRender(){
       }).join('');
     }).join('') + (live.length ? '' : '<div class="empty">No items yet.</div>') + (rAdmin() ? '<p><button class="btn primary" data-act="newItem">+ Add item</button></p>' : '');
   } else if (R.tab === 'updates') body = '<p class="hint">Everything logged on this project, newest first.</p>' + entryForm() + await logList(R.log, true);
+  else if (R.tab === 'materials') body = matPage(p, quoted);
   else if (R.tab === 'costs') body = '<p class="hint">Money actually spent. Costs for one item can be logged inside that item.</p>' + costForm() + costTable(R.costs, true);
   else if (R.tab === 'docs') body = docForm() + await docList(R.docs.filter(d => !d.archived_at), true);
   else {
@@ -131,11 +178,12 @@ async function rRender(){
   const keep = rSnapshot(box);
   box.innerHTML = '<div class="rhead"><div><h2>' + esc(p.name) + (p.archived_at ? ' <small>(archived)</small>' : '') + '</h2><p class="hint">' + esc(p.summary) + '</p></div><div class="inline">' + pick + (rAdmin() ? '<button class="btn small ghost" data-act="editProject">Edit project</button>' : '') + tools + '</div></div>' +
     '<div class="rstats"><div class="rstat"><span>Overall progress</span><b>' + pct + '%</b>' + bar(pct) + '<small>' + n('done') + ' of ' + live.length + ' items done · ' + n('in_progress') + ' in progress' + (n('on_hold') ? ' · ' + n('on_hold') + ' on hold' : '') + '</small></div>' +
-    '<div class="rstat"><span>Quoted</span><b>' + money(quoted) + '</b><small>' + (extra ? money(orig) + ' original + ' + money(extra) + ' added work' : 'Original quote') + (live.some(i => i.quoted == null) ? ' · ' + live.filter(i => i.quoted == null).length + ' not priced yet' : '') + '</small></div>' +
+    '<div class="rstat"><span>' + (hasMat ? 'Labor quoted' : 'Quoted') + '</span><b>' + money(quoted) + '</b><small>' + (extra ? money(orig) + ' original + ' + money(extra) + ' added work' : 'Original quote') + (live.some(i => i.quoted == null) ? ' · ' + live.filter(i => i.quoted == null).length + ' not priced yet' : '') + '</small></div>' +
+    (hasMat ? '<div class="rstat"><span>Materials estimate</span><b>' + money(mt.total) + '</b><small>With tax · ' + money(cents(quoted + mt.total)) + ' with labor</small></div>' : '') +
     '<div class="rstat"><span>Spent so far</span><b>' + money(spent) + '</b><small>' + (by.length ? by.map(x => R_COST[x[0]] + ' ' + money(x[1])).join(' · ') : 'No costs logged yet') + '</small></div>' +
     '<div class="rstat"><span>Open issues</span><b class="' + (iss.length ? 'badtxt' : '') + '">' + iss.length + '</b><small>' + (R.log[0] ? 'Last update ' + ago(R.log[0].created_at) : 'No updates yet') + '</small></div></div>' +
     (p.cost_note ? '<p class="rnote">' + esc(p.cost_note) + '</p>' : '') +
-    '<nav class="tabs rtabs">' + [['items', 'Work items', live.length], ['updates', 'Updates', null], ['costs', 'Costs', null], ['docs', 'Documents', R.docs.filter(d => !d.archived_at).length], ['archive', 'Archive', null]]
+    '<nav class="tabs rtabs">' + [['items', 'Work items', live.length], ['materials', 'Materials', R.mats.length || null], ['updates', 'Updates', null], ['costs', 'Spent', null], ['docs', 'Documents', R.docs.filter(d => !d.archived_at).length], ['archive', 'Archive', null]]
       .map(t => '<button data-rtab="' + t[0] + '" class="' + (R.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] == null ? '' : ' <b>' + t[2] + '</b>') + '</button>').join('') + '</nav><div>' + body + '</div>' +
     '<p class="hint rfoot">Overall progress is weighted by quoted price, so bigger jobs count for more.</p>';
   rRestore(box, keep);
@@ -163,6 +211,7 @@ function rWire(box, itemId){
     g.innerHTML = pending.map((x, i) => '<div class="ph"><img src="' + x.url + '" alt="Photo to add"><button data-unph="' + i + '" aria-label="Remove photo">✕</button></div>').join('');
   };
   drawPending();
+  box.querySelectorAll('details.mgrp').forEach(g => { g.ontoggle = () => { g.open ? R.matOpen.add(g.dataset.grp) : R.matOpen.delete(g.dataset.grp); }; });
   box.onclick = rGuard(async e => {
     const t = e.target, d = t.dataset, act = d.act;
     if (d.big !== undefined){ $('#bigPhoto').src = t.src; $('#photoDlg').showModal(); return; }
@@ -210,6 +259,8 @@ function rWire(box, itemId){
       ok(await sb.from('project_costs').insert({project_id:R.id, item_id:itemId, kind:$('#cKind', box).value, description:$('#cDesc', box).value.trim(), amount, spent_on}));
       $('#cAmt', box).value = ''; $('#cDesc', box).value = ''; await redraw(); toast('Cost added'); return;
     }
+    if (d.editmat) return rMatForm(R.mats.find(m => m.id === d.editmat));
+    if (act === 'newMat') return rMatForm(null);
     if (act === 'newItem') return rItemForm();
     if (act === 'newProject') return rProjectForm(null);
     if (act === 'editProject') return rProjectForm(rProject());
@@ -303,10 +354,10 @@ function rItemForm(){
   });
 }
 function rProjectForm(p){
-  const x = p || {name:'', summary:'', cost_note:''};
+  const x = p || {name:'', summary:'', cost_note:'', materials_tax:6};
   const dlg = rFormDlg(p ? 'Edit project' : 'New project', '<label class="f" for="pName">Name</label><input id="pName" value="' + esc(x.name) + '"><label class="f" for="pSum">Summary</label><textarea id="pSum" rows="2">' + esc(x.summary) + '</textarea>' +
-    '<label class="f" for="pNote">Note about the costs (what is and isn’t included)</label><textarea id="pNote" rows="3">' + esc(x.cost_note) + '</textarea>', p ? 'Save' : 'Create project', async d => {
-    const v = {name:$('#pName', d).value.trim(), summary:$('#pSum', d).value.trim(), cost_note:$('#pNote', d).value.trim()};
+    '<label class="f" for="pNote">Note about the costs (what is and isn’t included)</label><textarea id="pNote" rows="3">' + esc(x.cost_note) + '</textarea><label class="f" for="pTax">Sales tax on materials (%)</label><input id="pTax" inputmode="decimal" style="max-width:120px" value="' + +x.materials_tax + '">', p ? 'Save' : 'Create project', async d => {
+    const v = {name:$('#pName', d).value.trim(), summary:$('#pSum', d).value.trim(), cost_note:$('#pNote', d).value.trim(), materials_tax:parseMoney($('#pTax', d).value)};
     if (!v.name) throw new Error('Give the project a name');
     if (p) changed(await sb.from('projects').update(v).eq('id', p.id).select('id'));
     else { R.id = ok(await sb.from('projects').insert({...v, theater_id:cur.id}).select('id'))[0].id; R.tab = 'items'; }

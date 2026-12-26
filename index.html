@@ -128,6 +128,12 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 .rrows{list-style:none;margin:8px 0;padding:0}.rrows li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.rrows .grow{min-width:0;overflow-wrap:anywhere}.amt{font-weight:600;font-variant-numeric:tabular-nums}
 .ilink{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .badtxt{color:#c62828}@media (prefers-color-scheme:dark){.badtxt{color:#ef9a9a}}
+.mgrp{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}
+.mgrp summary{display:flex;align-items:center;gap:10px;padding:13px 0;cursor:pointer;list-style:none}.mgrp summary::-webkit-details-marker{display:none}
+.mgrp summary:before{content:"›";font-size:20px;line-height:1;color:var(--mute);width:12px;text-align:center;transition:transform .15s}.mgrp[open] summary:before{transform:rotate(90deg)}
+.mgrp summary small{color:var(--mute);font-size:14px;margin-left:8px}.mgrp .rrows{margin:0;border-top:1px solid var(--line)}.mgrp .rrows li:last-child{border-bottom:0}
+.mtot{margin:14px 0 0;padding:0 14px}.mtot div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.mtot dt{color:var(--mute)}.mtot dd{margin:0;font-variant-numeric:tabular-nums}
+.mtot .big{border-top:1px solid var(--line);font-weight:600;font-size:18px;padding:9px 0}.mtot .big dt{color:inherit}
 ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 .redit{margin-top:20px}.redit summary{cursor:pointer;font-weight:600}#renoDlg input[type=range]{padding:0;accent-color:var(--accent)}.rform{margin-top:8px}.rfoot{margin-top:22px}
 [hidden]{display:none!important}
@@ -203,7 +209,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="renovation.js?v=1"></script>
+<script src="renovation.js?v=2"></script>
 <script>
 'use strict';
 /* ============================== CONFIG ============================== */
