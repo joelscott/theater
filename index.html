@@ -241,6 +241,8 @@ const toRow = t => ({id:t.id, theater_id:t.theaterId, title:t.title, description
   reported_by:t.reportedBy, status:t.status, created_at:t.createdAt, updated_at:t.updatedAt, fixed_at:t.fixedAt,
   notes:t.notes, photos:t.photos, pin:t.pin});
 
+const isInlinePlan = p => !!p && p.startsWith('<svg');
+
 const api = {
   async listTickets(){
     const {data, error} = await sb.from('tickets').select('*').eq('theater_id', cur.id).order('created_at');
@@ -263,12 +265,12 @@ const api = {
     const old = await sb.from('plans').select('path').eq('theater_id', theaterId).eq('floor', floor).maybeSingle();
     const {error} = await sb.from('plans').upsert({theater_id:theaterId, floor, path});
     if (error) throw error;
-    if (old.data) await sb.storage.from('plans').remove([old.data.path]);
+    if (old.data && !isInlinePlan(old.data.path)) await sb.storage.from('plans').remove([old.data.path]);
   },
   async clearPlan(theaterId, floor){
     const old = await sb.from('plans').select('path').eq('theater_id', theaterId).eq('floor', floor).maybeSingle();
     await sb.from('plans').delete().eq('theater_id', theaterId).eq('floor', floor);
-    if (old.data) await sb.storage.from('plans').remove([old.data.path]);
+    if (old.data && !isInlinePlan(old.data.path)) await sb.storage.from('plans').remove([old.data.path]);
   }
 };
 
@@ -284,8 +286,10 @@ function placeholderPlan(floor){
     '<text x="600" y="472" text-anchor="middle" font-size="16" fill="#b33" font-family="sans-serif">PLACEHOLDER — the administrator can upload the real plan</text></svg>';
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+/* A plan row holds either a storage path (uploaded in Admin) or the SVG drawing itself. */
 async function getPlanSrc(floor){
   const p = await api.getPlanPath(floor);
+  if (isInlinePlan(p)) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(p);
   return (p && await signed('plans', p)) || placeholderPlan(floor);
 }
 
