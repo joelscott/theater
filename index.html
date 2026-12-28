@@ -106,6 +106,10 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 .stat{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13.5px;color:var(--mute)}
 .stat .good{color:#2e7d32;font-weight:600}.stat .wait{color:#b45309;font-weight:600}.stat .bad{color:#c62828;font-weight:600}
 @media (prefers-color-scheme:dark){.stat .good{color:#81c784}.stat .wait{color:#f0b429}.stat .bad{color:#ef9a9a}}
+.mrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}.mrow .mN{flex:1;min-width:0}.mrow .mC{width:100px;flex:none}
+.repair{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}.repair h3{margin:0 0 6px;font-size:16px}.repair p{margin:0 0 8px}
+.rfix{margin-bottom:10px}.rfix>div:not(.nm){display:flex;justify-content:space-between;gap:12px;padding:3px 0}.rfix .tt{border-top:1px solid var(--line)}
+.arcsum{margin:0 0 4px;font-size:15px}
 .card .actions{flex-direction:column;justify-content:center;gap:6px}
 @media (max-width:560px){.card{flex-wrap:wrap}.card .bar{width:100%;height:5px}.card .actions{flex-direction:row;width:100%;padding:0 14px 12px;justify-content:flex-start}}
 .secs{display:flex;gap:4px;margin-top:4px}
@@ -205,6 +209,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 </div>
 
 <dialog id="ticketDlg"></dialog>
+<dialog id="fixDlg"></dialog>
 <dialog id="pinDlg" class="wide"></dialog>
 <dialog id="renoDlg"></dialog>
 <dialog id="estDlg"></dialog>
@@ -311,7 +316,8 @@ async function signed(bucket, path){
 const fromRow = r => ({id:r.id, theaterId:r.theater_id, title:r.title, description:r.description, priority:r.priority, area:r.area,
   reportedBy:r.reported_by, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, fixedAt:r.fixed_at,
   notes:r.notes || [], photos:r.photos || [], pin:r.pin || null,
-  addedBy:r.created_by_name || '', fixedBy:r.fixed_by_name || '',
+  addedBy:r.created_by_name || '', fixedBy:r.fixed_by_name || '', cause:r.cause || '',
+  fixes:(r.ticket_fixes || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
   assignedTo:r.assigned_to || null, assignedName:r.assigned_name || '', seenAt:r.seen_at || null, seenBy:r.seen_by_name || '',
   alert:(r.ticket_alerts || []).slice().sort((a, b) => b.id - a.id)[0] || null});   // set by the database from the login; never sent back
 const toRow = t => ({id:t.id, theater_id:t.theaterId, title:t.title, description:t.description, priority:t.priority, area:t.area,
@@ -323,10 +329,11 @@ const isInlinePlan = p => !!p && p.startsWith('<svg');
 const api = {
   async listTickets(){
     await sb.rpc('refresh_alerts');
-    const {data, error} = await sb.from('tickets').select('*, ticket_alerts(id,to_name,status,created_at)').eq('theater_id', cur.id).order('created_at');
+    const {data, error} = await sb.from('tickets').select('*, ticket_alerts(id,to_name,status,created_at), ticket_fixes(id,hours,materials,materials_cost,created_by,created_by_name,created_at)').eq('theater_id', cur.id).order('created_at');
     if (error) throw error; return data.map(fromRow);
   },
   async saveTicket(t){ const {error} = await sb.from('tickets').upsert(toRow(t)); if (error) throw error; },
+  async fix(id, v){ const {error} = await sb.rpc('fix_ticket', {p_ticket:id, p_cause:v.cause, p_hours:v.hours, p_materials:v.materials}); if (error) throw error; },
   async markSeen(id){ const {error} = await sb.from('tickets').update({seen_at:now()}).eq('id', id); if (error) throw error; },
   async assign(id, userId){ const {error} = await sb.from('tickets').update({assigned_to:userId}).eq('id', id); if (error) throw error; },
   async listPeople(){
@@ -487,7 +494,7 @@ function visible(){
   if (F.prio !== 'all') list = list.filter(t => t.priority === F.prio);
   if (F.q){
     const q = F.q.toLowerCase();
-    list = list.filter(t => [t.title, t.description, t.area, t.reportedBy, t.addedBy, t.fixedBy].concat(t.notes.map(n => n.text)).join(' ').toLowerCase().includes(q));
+    list = list.filter(t => [t.title, t.description, t.area, t.reportedBy, t.addedBy, t.fixedBy, t.cause].concat(t.fixes.flatMap(f => f.materials.map(m => m.name))).concat(t.notes.map(n => n.text)).join(' ').toLowerCase().includes(q));
   }
   const byDate = (a, b) => new Date(a.createdAt) - new Date(b.createdAt);
   if (view === 'fixed') list.sort((a, b) => new Date(b.fixedAt) - new Date(a.fixedAt));
@@ -515,6 +522,60 @@ function statusLine(t){
   return '<div class="stat">' + out.join('') + '</div>';
 }
 
+/* ---- repair details: cause is for everyone; hours and materials reach only admins and whoever logged them ---- */
+const hrs = n => (+n).toLocaleString('en-US', {maximumFractionDigits:2}) + (+n === 1 ? ' hour' : ' hours');
+const curFix = t => t.fixes.filter(f => t.fixedAt && new Date(f.created_at) >= new Date(t.fixedAt)).pop() || null;
+const canEditFix = t => t.status === 'fixed' && canFix() && (me.role === 'admin' || (curFix(t) || {}).created_by === me.user_id);
+const fixTotals = list => { const f = list.flatMap(t => t.fixes); return {hours:sum(f, x => x.hours), cost:sum(f, x => x.materials_cost), n:f.length}; };
+const repairLine = t => { const x = fixTotals([t]); return view === 'fixed' && x.n ? '<div class="stat"><span>🔧 ' + hrs(x.hours) + '</span><span>Materials ' + money(x.cost) + '</span></div>' : ''; };
+function repairBox(t){
+  const rows = t.fixes.map(f => '<div class="rfix">' + (t.fixes.length > 1 ? '<div class="nm">' + fmt(f.created_at) + (f.created_by_name ? ' · ' + esc(f.created_by_name) : '') + '</div>' : '') +
+    (f.hours != null ? '<div><span>Labor</span><b>' + hrs(f.hours) + '</b></div>' : '') +
+    (f.materials || []).map(m => '<div><span>' + esc(m.name || 'Materials') + '</span><b>' + (m.cost == null ? 'No cost entered' : money(m.cost)) + '</b></div>').join('') +
+    ((f.materials || []).length > 1 ? '<div class="tt"><span>Materials total</span><b>' + money(f.materials_cost) + '</b></div>' : '') + '</div>').join('');
+  if (!rows && !t.cause && !canEditFix(t)) return '';
+  return '<div class="repair"><h3>Repair details</h3>' + (t.cause ? '<p><b>Cause:</b> <span class="nt">' + esc(t.cause) + '</span></p>' : '') + rows +
+    (!t.cause && !rows ? '<p class="hint">Nothing recorded yet.</p>' : '') +
+    (canEditFix(t) ? '<button class="btn small" id="editFix">' + (rows || t.cause ? 'Edit repair details' : 'Add repair details') + '</button>' : '') + '</div>';
+}
+/* Pop-up shown on "Mark fixed", and again to edit. Resolves true once saved. */
+function fixForm(t){
+  return new Promise(resolve => {
+    const dlg = $('#fixDlg'), editing = t.status === 'fixed', f = editing ? curFix(t) : null;
+    const row = m => '<div class="mrow"><input class="mN" aria-label="Material" placeholder="e.g. Fill valve" value="' + esc(m.name || '') + '"><input class="mC" aria-label="Cost" inputmode="decimal" placeholder="Cost $" value="' + (m.cost == null ? '' : m.cost) + '"><button type="button" class="x" data-rmrow aria-label="Remove material">✕</button></div>';
+    dlg.innerHTML = '<div class="dlgform"><div class="dhead"><h2>' + (editing ? 'Repair details' : 'Mark fixed') + '</h2><button class="x" data-close aria-label="Close">✕</button></div><p class="hint">' + esc(t.title) + '</p>' +
+      '<label class="f" for="xCause">What was the cause?</label><textarea id="xCause" rows="3" placeholder="What was wrong and how you fixed it"></textarea>' +
+      '<label class="f" for="xHours">Labor (hours)</label><input id="xHours" inputmode="decimal" placeholder="e.g. 1.5" style="max-width:160px" value="' + (f && f.hours != null ? +f.hours : '') + '">' +
+      '<label class="f">Materials purchased</label><div id="xMats">' + ((f && f.materials.length) ? f.materials : [{}]).map(row).join('') + '</div>' +
+      '<button type="button" class="btn small" id="xAdd">+ Add another</button><p class="hint" id="xTot"></p>' +
+      '<p class="hint">Everything here is optional.</p><div class="err" id="xErr" role="alert"></div>' +
+      '<div class="foot"><span class="grow"></span><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="xSave">' + (editing ? 'Save' : 'Mark fixed') + '</button></div></div>';
+    $('#xCause', dlg).value = editing ? t.cause : '';
+    const box = $('#xMats', dlg);
+    const total = () => { const v = [...box.querySelectorAll('.mC')].map(i => +i.value.replace(/[$,\s]/g, '')).filter(n => n > 0); $('#xTot', dlg).textContent = v.length ? 'Materials total: ' + money(v.reduce((a, b) => a + b, 0)) : ''; };
+    total(); box.oninput = total;
+    box.onclick = e => { if (e.target.dataset.rmrow === undefined) return; e.target.closest('.mrow').remove(); if (!box.children.length) box.insertAdjacentHTML('beforeend', row({})); total(); };
+    $('#xAdd', dlg).onclick = () => { box.insertAdjacentHTML('beforeend', row({})); box.lastElementChild.querySelector('.mN').focus(); };
+    let saved = false;
+    $('#xSave', dlg).onclick = async e => {
+      const b = e.currentTarget; $('#xErr', dlg).textContent = '';
+      try {
+        const hours = $('#xHours', dlg).value.trim();
+        if (hours && !/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(hours)) throw new Error('Type the hours as a number, like 1.5');
+        const materials = [...box.querySelectorAll('.mrow')].map(r => ({name:$('.mN', r).value.trim(), cost:parseMoney($('.mC', r).value, true)})).filter(m => m.name || m.cost != null);
+        if (materials.some(m => m.cost < 0)) throw new Error('Costs can’t be negative');
+        b.disabled = true;
+        await api.fix(t.id, {cause:$('#xCause', dlg).value.trim(), hours:hours ? +hours : null, materials});
+        saved = true; dlg.close();
+      } catch (err) { $('#xErr', dlg).textContent = errMsg(err); b.disabled = false; }
+    };
+    dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    dlg.addEventListener('close', () => resolve(saved), {once:true});
+    dlg.showModal();
+  });
+}
+const reopenNote = t => 'Restored to open list' + (t.cause ? ' (earlier cause: ' + t.cause + ')' : '');
+
 function card(t){
   const p = prio(t.priority), n = userNotes(t).length;
   const bits = [esc(t.area)];
@@ -528,7 +589,7 @@ function card(t){
   return '<article class="card" data-id="' + t.id + '" style="--pc:' + p.color + '"><div class="bar"></div><div class="body">' +
     '<div class="row1"><span class="badge" style="background:' + p.color + '">' + p.label + '</span><h3>' + esc(t.title) + '</h3></div>' +
     '<div class="meta">' + bits.join(' · ') + '</div>' +
-    (t.description ? '<p class="desc">' + esc(t.description) + '</p>' : '') + statusLine(t) + '</div>' +
+    (t.description ? '<p class="desc">' + esc(t.description) + '</p>' : '') + (view === 'fixed' && t.cause ? '<p class="desc"><b>Cause:</b> ' + esc(t.cause) + '</p>' : '') + statusLine(t) + repairLine(t) + '</div>' +
     '<div class="actions">' + (canSee(t) ? '<button class="btn small primary" data-act="seen">I’ve seen it</button>' : '') + (canFix() ? '<button class="btn small" data-act="' + (view === 'open' ? 'fix' : 'restore') + '">' + (view === 'open' ? 'Mark fixed' : 'Restore') + '</button>' : '') + '</div></article>';
 }
 
@@ -538,7 +599,8 @@ function render(){
   document.querySelectorAll('#maintSec .tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   $('#fSort').hidden = view === 'fixed';
   const list = visible();
-  $('#list').innerHTML = list.length ? list.map(card).join('') :
+  const tot = fixTotals(list);
+  $('#list').innerHTML = list.length ? (view === 'fixed' && tot.n ? '<p class="arcsum">Logged on ' + (F.q || F.prio !== 'all' ? 'these' : 'all fixed') + ' tickets: <b>' + hrs(tot.hours) + '</b> of labor and <b>' + money(tot.cost) + '</b> in materials</p>' : '') + list.map(card).join('') :
     '<div class="empty">' + (tickets.length === 0 ? 'No tickets yet. Tap “New ticket” to log the first one.' :
       (view === 'open' ? 'Nothing open here. 🎉' : 'Nothing in the archive matches.')) + '</div>';
 }
@@ -598,7 +660,7 @@ async function openTicket(id){
   const areas = (cur.areas && cur.areas.length) ? cur.areas : DEFAULT_AREAS;
   const d = orig ? structuredClone(orig) : {
     id: uid(), theaterId: cur.id, title:'', description:'', priority:'normal', area:areas[0], reportedBy:me.display_name || '',
-    status:'open', createdAt:now(), updatedAt:now(), fixedAt:null, notes:[], photos:[], pin:null
+    status:'open', createdAt:now(), updatedAt:now(), fixedAt:null, notes:[], photos:[], pin:null, cause:'', fixes:[]
   };
   if (!areas.includes(d.area)) areas.push(d.area);
   const added = new Set(), removed = new Set();
@@ -606,7 +668,7 @@ async function openTicket(id){
   dlg.innerHTML = '<div class="dlgform">' +
     '<div class="dhead"><h2>' + (isNew ? 'New ticket' : (d.status === 'fixed' ? 'Archived ticket' : 'Ticket')) + '</h2><button class="x" data-close>✕</button></div>' +
     (isNew ? '' : '<p class="hint">Added ' + fmt(d.createdAt) + (d.addedBy ? ' by ' + esc(d.addedBy) : '') + (d.status === 'fixed' && d.fixedAt ? '<br>Fixed ' + fmt(d.fixedAt) + (d.fixedBy ? ' by ' + esc(d.fixedBy) : '') : '') + '</p><div id="statBox">' + statusLine(d) + '</div>' +
-      (canSee(d) ? '<button class="btn small primary" id="seenBtn">I’ve seen it</button>' : '')) +
+      (canSee(d) ? '<button class="btn small primary" id="seenBtn">I’ve seen it</button>' : '') + repairBox(d)) +
     '<label class="f" for="fTitle">What needs fixing?</label><input id="fTitle" maxlength="140" placeholder="e.g. Theater 2 seat 14 broken">' +
     '<label class="f" for="fDesc">Details</label><textarea id="fDesc" rows="3" placeholder="What happened, what it looks like, anything unsafe…"></textarea>' +
     '<div class="grid3"><div><label class="f" for="fPrio">Priority</label><select id="fPrio">' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('') + '</select></div>' +
@@ -726,11 +788,13 @@ async function openTicket(id){
     as.innerHTML = list.map(p => '<option value="' + p.user_id + '"' + (p.user_id === d.assignedTo ? ' selected' : '') + '>' + esc(p.display_name) + '</option>').join('');
   }).catch(() => {});
   const fx = g('#fixBtn');
-  if (fx) fx.onclick = guard(async () => { collect(); await setStatus(d, 'fixed', 'Marked fixed'); await loadAll(); toast('Moved to archive'); dlg.close(); });
+  if (fx) fx.onclick = guard(async () => { if (!needTitle()) return; collect(); await persist(); if (await fixForm(d)){ await loadAll(); toast('Moved to archive'); dlg.close(); } });
+  const ef = g('#editFix');
+  if (ef) ef.onclick = guard(async () => { if (await fixForm(d)){ await loadAll(); toast('Repair details saved'); dlg.close(); } });
   const rs = g('#restoreBtn');
-  if (rs) rs.onclick = guard(async () => { collect(); await setStatus(d, 'open', 'Restored to open list'); await loadAll(); toast('Back on the open list'); dlg.close(); });
+  if (rs) rs.onclick = guard(async () => { collect(); await setStatus(d, 'open', reopenNote(d)); added.clear(); await loadAll(); toast('Back on the open list'); dlg.close(); });
   const dl = g('#delBtn');
-  if (dl) dl.onclick = guard(async () => { if (confirm('Permanently delete this ticket and its photos? This cannot be undone.')){ await api.deleteTicket(d); await loadAll(); toast('Deleted'); dlg.close(); } });
+  if (dl) dl.onclick = guard(async () => { if (confirm('Permanently delete this ticket, its photos and its repair costs? This cannot be undone.')){ await api.deleteTicket(d); await loadAll(); toast('Deleted'); dlg.close(); } });
   dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
   dlg.addEventListener('close', () => { if (added.size) sb.storage.from('photos').remove([...added]); }, {once:true});
   dlg.classList.toggle('ro', me.role === 'owner');
@@ -873,8 +937,8 @@ $('#list').onclick = async e => {
   const act = e.target.dataset.act;
   try {
     if (act === 'seen'){ await api.markSeen(t.id); await loadAll(); toast('Marked as seen'); }
-    else if (act === 'fix'){ await setStatus(t, 'fixed', 'Marked fixed'); await loadAll(); toast('Moved to archive'); }
-    else if (act === 'restore'){ await setStatus(t, 'open', 'Restored to open list'); await loadAll(); toast('Back on the open list'); }
+    else if (act === 'fix'){ if (await fixForm(t)){ await loadAll(); toast('Moved to archive'); } }
+    else if (act === 'restore'){ await setStatus(t, 'open', reopenNote(t)); await loadAll(); toast('Back on the open list'); }
     else openTicket(t.id);
   } catch (err) { toast('Error: ' + errMsg(err)); }
 };
