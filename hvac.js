@@ -1,7 +1,7 @@
 'use strict';
 /* Heating & Cooling. Loaded after index.html's main script and uses its helpers ($, esc, sb, me, cur, toast, day, localDay, rGuard…).
-   Everyone at the theater can read; admins and managers log filter work; admins edit units. The database enforces the same. */
-const H = {units:[], log:[], todos:[], tix:[], stock:[], key:null, pics:new Map()};
+   Only logins given the Heating & Cooling tab can read; of those, managers log filter work and admins edit units. The database enforces the same. */
+const H = {units:[], log:[], todos:[], stock:[], key:null, pics:new Map()};
 const H_COIL = {none:{label:'Not checked', color:'#7a8b99'}, clean:{label:'Clean', color:'#2e7d32'}, low:{label:'Light cleaning', color:'#1e88e5'}, medium:{label:'Needs cleaning', color:'#b45309'}, high:{label:'Clean first', color:'#c62828'}};
 const H_KIND = {changed:'Filters changed', checked:'Checked, still good', note:'Note'};
 const H_TIPS = '<ul class="htips"><li><b>Label each filter</b> with the date where you can read it from outside the unit with the cover off.</li><li><b>Shut off each unit</b> before you work on it.</li><li><b>Don’t leave</b> until you’ve confirmed every unit is running properly.</li></ul>';
@@ -22,10 +22,10 @@ async function hLoad(){
   const [u, s, t, k, f] = await Promise.all([
     sb.from('hvac_units').select('*').eq('theater_id', cur.id).order('num'),
     hAdmin() ? sb.from('hvac_todos').select('*').eq('theater_id', cur.id).order('created_at') : {data:[]},
-    sb.from('tickets').select('id,title,priority,status').eq('theater_id', cur.id).eq('status', 'open').order('created_at'),
+    api.listTickets(),
     sb.from('hvac_settings').select('*').eq('theater_id', cur.id).maybeSingle(),
     sb.from('hvac_stock').select('*').eq('theater_id', cur.id)]);
-  H.units = ok(u); H.todos = ok(s); H.tix = ok(t); H.stock = ok(f); H.key = (ok(k) || {}).photo_key || null;
+  H.units = ok(u); H.todos = ok(s); tickets = t; H.stock = ok(f); H.key = (ok(k) || {}).photo_key || null;
   H.log = H.units.length ? ok(await sb.from('hvac_log').select('*').in('unit_id', H.units.map(x => x.id)).order('done_on', {ascending:false}).order('created_at', {ascending:false})) : [];
 }
 async function hRefresh(){
@@ -43,12 +43,19 @@ async function hPic(path){
   const url = URL.createObjectURL(new Blob([await crypto.subtle.decrypt({name:'AES-GCM', iv:raw.slice(0, 12)}, key, raw.slice(12))], {type:'image/jpeg'}));
   H.pics.set(path, url); return url;
 }
-const hTickets = u => H.tix.filter(t => new RegExp('\\bUnit ' + u.num + '\\b', 'i').test(t.title));
+const hTickets = u => tickets.filter(t => t.category === 'hvac' && t.status === 'open' && new RegExp('\\bUnit ' + u.num + '\\b', 'i').test(t.title));
 
+const hTixList = () => tickets.filter(t => t.category === 'hvac' && t.status === view).sort((a, b) => view === 'fixed' ? new Date(b.fixedAt) - new Date(a.fixedAt) : prio(a.priority).rank - prio(b.priority).rank || a.title.localeCompare(b.title));
+const hTixBox = () => '<h3>Tickets</h3><nav class="tabs">' + ['open', 'fixed'].map(v => '<button data-hv="' + v + '"' + (view === v ? ' class="on"' : '') + '>' + (v === 'open' ? 'Open' : 'Archive') + ' <b>' + tickets.filter(t => t.category === 'hvac' && t.status === v).length + '</b></button>').join('') + '</nav><div class="hcards" id="hTix">' + (hTixList().map(card).join('') || '<div class="empty">' + (view === 'open' ? 'No open heating and cooling tickets.' : 'No fixed tickets yet.') + '</div>') + '</div>';
+function hTixWire(box){
+  $('#hTix').onclick = onTicketClick;
+  box.querySelectorAll('[data-hv]').forEach(b => b.onclick = () => { view = b.dataset.hv; hRender(); });
+}
 function hRender(){
   const box = $('#hvacSec'), us = H.units;
   if (!us.length){
-    box.innerHTML = '<div class="empty">No heating and cooling units yet.' + (hAdmin() ? '<br><br><button class="btn" id="hAdd">+ Add unit</button>' : '') + '</div>';
+    box.innerHTML = '<div class="empty">No heating and cooling units yet.' + (hAdmin() ? '<br><br><button class="btn" id="hAdd">+ Add unit</button>' : '') + '</div>' + hTixBox();
+    hTixWire(box);
     if (hAdmin()) $('#hAdd').onclick = () => hUnitForm(); return;
   }
   const buy = {}; us.forEach(u => { if (u.filter_size && u.filter_qty) (buy[u.filter_size] = buy[u.filter_size] || {n:0, by:[]}, buy[u.filter_size].n += u.filter_qty, buy[u.filter_size].by.push(u.num)); });
@@ -62,12 +69,14 @@ function hRender(){
     '<div class="roof"><div class="rmap" style="--n:' + us.length + '">' + us.map(u => '<button class="ru" data-u="' + u.id + '" style="--c:' + hDue(u).color + '" aria-label="Unit ' + u.num + ', ' + esc(hDue(u).text) + '"><small>Unit</small><b>' + u.num + '</b></button>').join('') + '</div><div class="rdir"><span>← West</span><span>Roof, not to scale</span><span>East →</span></div></div>' +
     '<div class="stat"><span class="good">● On schedule</span><span class="wait">● Due within a week</span><span class="bad">● Due or overdue</span></div>' +
     (hAdmin() ? '<h3>My to-do list</h3><ul class="rrows">' + (todo || '<li>Nothing to do.</li>') + '</ul><form class="addnote" id="hTodo"><input id="hTxt" placeholder="Add something to do" aria-label="New to-do" maxlength="300"><input id="hTDue" type="date" aria-label="Due date" style="max-width:150px"><button class="btn">Add</button></form><p class="hint">Filter checks and anything with a date are sent to your phone when due.</p>' : '') +
+    hTixBox() +
     '<h3>All units</h3><div class="hcards">' + us.map(u => { const d = hDue(u), c = H_COIL[u.coil], n = hTickets(u).length; return '<article class="card" data-u="' + u.id + '" style="--pc:' + d.color + '"><div class="bar"></div><div class="body"><div class="row1"><h3>Unit ' + u.num + '</h3>' + (u.serves ? '<span class="meta">' + esc(u.serves) + (u.serves_confirmed ? '' : ' (not confirmed)') + '</span>' : '') + '</div><div class="meta">' + esc([u.model, hFilters(u)].filter(Boolean).join(' · ')) + '</div><div class="stat"><span class="' + d.cls + '">' + d.text + '</span>' + (u.last_changed ? '<span>Changed ' + day(u.last_changed) + '</span>' : '') + '<span style="color:' + c.color + '">Indoor coil: ' + c.label.toLowerCase() + '</span>' + (n ? '<span>' + n + ' open ticket' + (n > 1 ? 's' : '') + '</span>' : '') + '</div></div></article>'; }).join('') + '</div>' +
     '<h3>Filter stock</h3><p class="hint">One full change for every unit takes ' + total + ' filters.</p><ul class="rrows">' + Object.entries(buy).sort((a, b) => b[1].n - a[1].n).map(([size, b]) => {
       const st = H.stock.find(x => x.size === size) || {}, has = st.on_hand != null, low = has && st.on_hand < b.n;
       return '<li><span class="grow"><b>' + esc(size) + '</b><div class="nm">Unit' + (b.by.length > 1 ? 's ' : ' ') + b.by.join(', ') + ' · full change takes ' + b.n + (st.supplier ? ' · from ' + esc(st.supplier) : '') + '</div>' + (st.note ? '<div class="nm">' + esc(st.note) + '</div>' : '') + '</span><span class="amt ' + (low ? 'badtxt' : '') + '">' + (has ? st.on_hand + ' on hand' + (low ? ', order ' + (b.n - st.on_hand) : '') : 'Not counted') + '</span>' + (hAdmin() ? '<button class="btn small" data-stock="' + esc(size) + '">Edit</button>' : '') + '</li>'; }).join('') + '</ul>' +
     (hAdmin() ? '<div class="rfoot"><button class="btn small" id="hAdd">+ Add unit</button></div>' : '');
   box.querySelectorAll('[data-u]').forEach(e => e.onclick = () => hOpen(e.dataset.u));
+  hTixWire(box);
   if (hLog()) $('#hMulti').onclick = () => hFilterForm(null);
   if (!hAdmin()) return;
   $('#hAdd').onclick = () => hUnitForm();
@@ -94,7 +103,7 @@ function hOpen(id){
     '<h3>Filter history</h3><ul class="rrows">' + (log.map(l => '<li><span class="grow"><b>' + day(l.done_on) + (l.created_by && new Date(l.created_at).toDateString() === new Date(l.done_on + 'T12:00:00').toDateString() ? ', ' + new Date(l.created_at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '') + '</b> · ' + H_KIND[l.kind] + (l.by_name ? ' by ' + esc(l.by_name) : '') + (l.note ? '<div class="nm nt">' + esc(l.note) + '</div>' : '') + '</span>' + (hAdmin() ? '<button class="x" data-dl="' + l.id + '" aria-label="Delete entry">✕</button>' : '') + '</li>').join('') || '<li>Nothing logged yet.</li>') + '</ul>' +
     '<div class="foot">' + (hAdmin() ? '<button class="btn" id="hEdit">Edit unit</button>' : '') + '<span class="grow"></span><button class="btn ghost" data-close>Close</button></div>');
   dlg.querySelectorAll('[data-log]').forEach(b => b.onclick = () => hFilterForm(u, b.dataset.log));
-  dlg.querySelectorAll('[data-tix]').forEach(a => a.onclick = async () => { dlg.close(); await showSection('maint'); openTicket(a.dataset.tix); });
+  dlg.querySelectorAll('[data-tix]').forEach(a => a.onclick = () => { dlg.close(); openTicket(a.dataset.tix); });
   dlg.querySelectorAll('img[data-i]').forEach(async im => { try { im.src = await hPic(u.photos[im.dataset.i].path); } catch (e) { im.alt = 'Photo could not be loaded'; } im.onclick = () => { if (im.src){ $('#bigPhoto').src = im.src; $('#photoDlg').showModal(); } }; });
   if (!hAdmin()) return;
   const savePhotos = async list => { changed(await sb.from('hvac_units').update({photos:list}).eq('id', id).select('id')); await hRefresh(); hOpen(id); };

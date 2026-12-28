@@ -151,6 +151,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 .ru{aspect-ratio:1;max-height:110px;width:100%;border:2px solid var(--c);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:0}.ru:hover{background:var(--bg)}.ru small{font-size:12px;color:var(--mute)}.ru b{font-size:24px}
 .rdir{display:flex;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--mute)}
 .hck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.hck input,.hpick input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.tabck{display:flex;flex-wrap:wrap;gap:6px 18px}.hck{font-weight:400}
 .hpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.hpick label{display:flex;gap:8px;align-items:center}
 .hdue{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column}.hdue span{color:var(--mute);font-size:14px}.hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.hq{display:flex;flex-wrap:wrap;gap:8px}
 .hspec{margin:16px 0 0}.hspec>div{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.hspec dt{color:var(--mute);font-size:14px}.hspec dd{margin:0;overflow-wrap:anywhere}
@@ -235,7 +236,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="renovation.js?v=6"></script>
-<script src="hvac.js?v=1"></script>
+<script src="hvac.js?v=2"></script>
 <script>
 'use strict';
 /* ============================== CONFIG ============================== */
@@ -330,14 +331,14 @@ async function signed(bucket, path){
 
 const fromRow = r => ({id:r.id, theaterId:r.theater_id, title:r.title, description:r.description, priority:r.priority, area:r.area,
   reportedBy:r.reported_by, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, fixedAt:r.fixed_at,
-  notes:r.notes || [], photos:r.photos || [], pin:r.pin || null,
+  notes:r.notes || [], photos:r.photos || [], pin:r.pin || null, category:r.category || 'general',
   addedBy:r.created_by_name || '', fixedBy:r.fixed_by_name || '', cause:r.cause || '',
   fixes:(r.ticket_fixes || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
   assignedTo:r.assigned_to || null, assignedName:r.assigned_name || '', seenAt:r.seen_at || null, seenBy:r.seen_by_name || '',
   alert:(r.ticket_alerts || []).slice().sort((a, b) => b.id - a.id)[0] || null});   // set by the database from the login; never sent back
 const toRow = t => ({id:t.id, theater_id:t.theaterId, title:t.title, description:t.description, priority:t.priority, area:t.area,
   reported_by:t.reportedBy, status:t.status, created_at:t.createdAt, updated_at:t.updatedAt, fixed_at:t.fixedAt,
-  notes:t.notes, photos:t.photos, pin:t.pin});
+  notes:t.notes, photos:t.photos, pin:t.pin, category:t.category});
 
 const isInlinePlan = p => !!p && p.startsWith('<svg');
 
@@ -429,7 +430,7 @@ async function enter(){
   cur = theaters.find(t => t.id === saved) || theaters[0];
   show('#adminBtn', me.role === 'admin');
   screen('#appView');
-  await showSection(location.hash === '#hvac' ? 'hvac' : me.role === 'owner' ? 'reno' : 'maint');
+  await showSection(location.hash === '#hvac' && canHvac() ? 'hvac' : me.role === 'owner' && canReno() ? 'reno' : 'maint');
 }
 
 async function loadTheaters(){
@@ -439,15 +440,19 @@ async function loadTheaters(){
   if (cur) cur = theaters.find(t => t.id === cur.id) || theaters[0];
 }
 
-/* Renovation is for admins and the theater's owner only; the database refuses everyone else. */
+/* Renovation and Heating & Cooling are switched on per login in the Admin panel; the database refuses everyone else. */
 let sec = 'maint';
-const canReno = () => me.role === 'admin' || me.role === 'owner';
+const canReno = () => me.role === 'admin' || me.see_reno === true;
+const canHvac = () => me.role === 'admin' || me.see_hvac === true;
+const inSec = t => t.category === (sec === 'hvac' ? 'hvac' : 'general');
 async function showSection(name){
-  sec = name === 'reno' && !canReno() ? 'maint' : name;
-  show('#secs', true); show('#oneSec', false); show('#secs [data-sec=reno]', canReno());
+  sec = (name === 'reno' && !canReno()) || (name === 'hvac' && !canHvac()) ? 'maint' : name;
+  const more = canReno() || canHvac();
+  show('#secs', more); show('#oneSec', !more); show('#secs [data-sec=reno]', canReno()); show('#secs [data-sec=hvac]', canHvac());
+  view = 'open';
   document.querySelectorAll('#secs button').forEach(b => { b.classList.toggle('on', b.dataset.sec === sec); b.setAttribute('aria-pressed', b.dataset.sec === sec); });
   show('#maintSec', sec === 'maint'); show('#renoSec', sec === 'reno'); show('#hvacSec', sec === 'hvac');
-  show('#newBtn', sec === 'maint' && me.role !== 'owner');
+  show('#newBtn', sec !== 'reno' && me.role !== 'owner');
   renderHeader();
   if (sec === 'reno'){ $('#renoSec').innerHTML = '<div class="empty">Loading…</div>'; await rRefresh(); }
   else if (sec === 'hvac'){ $('#hvacSec').innerHTML = '<div class="empty">Loading…</div>'; await hRefresh(); } else await loadAll();
@@ -478,7 +483,7 @@ $('#forgot').onclick = async () => {
   $('#lErr').textContent = error ? error.message : 'If that email has a login, a reset link is on its way.';
 };
 async function signOut(){ await sb.auth.signOut(); me = null; cur = null; tickets = []; urlCache.clear();
-  Object.assign(R, {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'}); $('#renoSec').innerHTML = ''; $('#renoDlg').innerHTML = ''; Object.assign(H, {units:[], log:[], todos:[], tix:[], key:null}); H.pics.forEach(u => URL.revokeObjectURL(u)); H.pics.clear(); $('#hvacSec').innerHTML = ''; $('#hvacDlg').innerHTML = '';
+  Object.assign(R, {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'}); $('#renoSec').innerHTML = ''; $('#renoDlg').innerHTML = ''; Object.assign(H, {units:[], log:[], todos:[], stock:[], key:null}); H.pics.forEach(u => URL.revokeObjectURL(u)); H.pics.clear(); $('#hvacSec').innerHTML = ''; $('#hvacDlg').innerHTML = '';
   screen('#loginView'); }
 $('#outBtn').onclick = signOut; $('#noAccessOut').onclick = signOut;
 
@@ -500,13 +505,13 @@ function askNewPassword(){
 /* ============================== TICKET LIST ============================== */
 async function loadAll(){
   try { tickets = await api.listTickets(); }
-  catch (e){ $('#list').innerHTML = '<div class="empty">Could not load tickets: ' + esc(errMsg(e)) + '</div>'; return; }
-  render();
+  catch (e){ if (sec === 'hvac') toast('Could not load tickets: ' + errMsg(e)); else $('#list').innerHTML = '<div class="empty">Could not load tickets: ' + esc(errMsg(e)) + '</div>'; return; }
+  if (sec === 'hvac') hRender(); else if (sec === 'maint') render();
 }
 
 function visible(){
   const want = view === 'open' ? 'open' : 'fixed';
-  let list = tickets.filter(t => t.status === want);
+  let list = tickets.filter(t => t.status === want && inSec(t));
   if (F.prio !== 'all') list = list.filter(t => t.priority === F.prio);
   if (F.q){
     const q = F.q.toLowerCase();
@@ -610,14 +615,14 @@ function card(t){
 }
 
 function render(){
-  $('#cOpen').textContent = tickets.filter(t => t.status === 'open').length;
-  $('#cFixed').textContent = tickets.filter(t => t.status === 'fixed').length;
+  $('#cOpen').textContent = tickets.filter(t => t.status === 'open' && inSec(t)).length;
+  $('#cFixed').textContent = tickets.filter(t => t.status === 'fixed' && inSec(t)).length;
   document.querySelectorAll('#maintSec .tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   $('#fSort').hidden = view === 'fixed';
   const list = visible();
   const tot = fixTotals(list);
   $('#list').innerHTML = list.length ? (view === 'fixed' && tot.n ? '<p class="arcsum">Logged on ' + (F.q || F.prio !== 'all' ? 'these' : 'all fixed') + ' tickets: <b>' + hrs(tot.hours) + '</b> of labor and <b>' + money(tot.cost) + '</b> in materials</p>' : '') + list.map(card).join('') :
-    '<div class="empty">' + (tickets.length === 0 ? 'No tickets yet. Tap “New ticket” to log the first one.' :
+    '<div class="empty">' + (!tickets.some(inSec) ? 'No tickets yet. Tap “New ticket” to log the first one.' :
       (view === 'open' ? 'Nothing open here. 🎉' : 'Nothing in the archive matches.')) + '</div>';
 }
 
@@ -675,14 +680,14 @@ async function openTicket(id){
   const isNew = !orig;
   const areas = (cur.areas && cur.areas.length) ? cur.areas : DEFAULT_AREAS;
   const d = orig ? structuredClone(orig) : {
-    id: uid(), theaterId: cur.id, title:'', description:'', priority:'normal', area:areas[0], reportedBy:me.display_name || '',
+    id: uid(), theaterId: cur.id, title:'', description:'', priority:'normal', area:sec === 'hvac' && areas.includes('Roof') ? 'Roof' : areas[0], category:sec === 'hvac' ? 'hvac' : 'general', reportedBy:me.display_name || '',
     status:'open', createdAt:now(), updatedAt:now(), fixedAt:null, notes:[], photos:[], pin:null, cause:'', fixes:[]
   };
   if (!areas.includes(d.area)) areas.push(d.area);
   const added = new Set(), removed = new Set();
   const dlg = $('#ticketDlg');
   dlg.innerHTML = '<div class="dlgform">' +
-    '<div class="dhead"><h2>' + (isNew ? 'New ticket' : (d.status === 'fixed' ? 'Archived ticket' : 'Ticket')) + '</h2><button class="x" data-close>✕</button></div>' +
+    '<div class="dhead"><h2>' + (isNew ? (d.category === 'hvac' ? 'New heating and cooling ticket' : 'New ticket') : (d.status === 'fixed' ? 'Archived ticket' : 'Ticket')) + '</h2><button class="x" data-close>✕</button></div>' +
     (isNew ? '' : '<p class="hint">Added ' + fmt(d.createdAt) + (d.addedBy ? ' by ' + esc(d.addedBy) : '') + (d.status === 'fixed' && d.fixedAt ? '<br>Fixed ' + fmt(d.fixedAt) + (d.fixedBy ? ' by ' + esc(d.fixedBy) : '') : '') + '</p><div id="statBox">' + statusLine(d) + '</div>' +
       (canSee(d) ? '<button class="btn small primary" id="seenBtn">I’ve seen it</button>' : '') + repairBox(d)) +
     '<label class="f" for="fTitle">What needs fixing?</label><input id="fTitle" maxlength="140" placeholder="e.g. Theater 2 seat 14 broken">' +
@@ -691,6 +696,7 @@ async function openTicket(id){
     '<div><label class="f" for="fArea">Area</label><select id="fArea">' + areas.map(a => '<option>' + esc(a) + '</option>').join('') + '</select></div>' +
     '<div><label class="f" for="fBy">Reported by</label><input id="fBy" placeholder="Your name"></div></div>' +
     (!isNew && canAssign() ? '<label class="f" for="fAssign">Assigned to</label><select id="fAssign"><option value="' + esc(d.assignedTo || '') + '">' + esc(d.assignedName || 'Nobody') + '</option></select>' : '') +
+    (me.role === 'admin' ? '<label class="f" for="fCat">Shows under</label><select id="fCat"><option value="general">Maintenance Log</option><option value="hvac"' + (d.category === 'hvac' ? ' selected' : '') + '>Heating &amp; Cooling</option></select>' : '') +
     '<label class="f">Photos</label><div class="photos" id="photoGrid"></div>' +
     '<div style="margin-top:8px"><label class="btn small">+ Add photos<input type="file" id="fPhotos" accept="image/*" multiple hidden></label></div>' +
     '<label class="f">Location on blueprint</label><div class="pinbox" id="pinBox"></div>' +
@@ -707,6 +713,7 @@ async function openTicket(id){
   const collect = () => {
     d.title = g('#fTitle').value.trim(); d.description = g('#fDesc').value.trim();
     d.priority = g('#fPrio').value; d.area = g('#fArea').value; d.reportedBy = g('#fBy').value.trim();
+    if (g('#fCat')) d.category = g('#fCat').value;
   };
   const needTitle = () => { if (!g('#fTitle').value.trim()){ toast('Give the ticket a short title first'); g('#fTitle').focus(); return false; } return true; };
 
@@ -744,7 +751,7 @@ async function openTicket(id){
     for (const f of files){
       try {
         const blob = await photoToBlob(f);
-        const path = cur.id + '/' + d.id + '/' + uid() + '.jpg';
+        const path = cur.id + (d.category === 'hvac' ? '/hvac/' : '/') + d.id + '/' + uid() + '.jpg';
         const {error} = await sb.storage.from('photos').upload(path, blob, {contentType:'image/jpeg'});
         if (error) throw error;
         d.photos.push(path); added.add(path);
@@ -823,6 +830,8 @@ async function openTicket(id){
 /* Owners view everything at their theater and comment on renovations. Staff add and edit tickets; managers also fix and reopen; general managers also assign. See canFix/canAssign. */
 const THEATER_ROLES = {owner:'Theater owner', general_manager:'General manager', manager:'Manager', staff:'Staff'};
 const roleOptions = sel => Object.entries(THEATER_ROLES).map(([v, n]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + n + '</option>').join('');
+const TABS = {see_reno:'Renovation', see_hvac:'Heating & Cooling'};
+const tabChecks = attrs => '<div class="tabck">' + Object.entries(TABS).map(([k, n]) => '<label class="hck"><input type="checkbox" ' + attrs(k) + '><span>' + esc(n) + '</span></label>').join('') + '</div>';
 async function openAdmin(){
   const dlg = $('#adminDlg');
   const setLogo = async (box, logo) => {   // updates in place, so unsaved name/area edits stay
@@ -851,9 +860,9 @@ async function openAdmin(){
       '<div class="box"><h4>Add a theater</h4><div class="inline"><div><label class="f">Name</label><input id="ntName" placeholder="e.g. Grayling Rialto"></div>' +
       '<div><button class="btn primary" data-act="addTheater">Add theater</button></div></div></div></div>' +
 
-      '<div class="sec"><h3>Logins</h3><table class="tbl"><tr><th>Name</th><th>Email</th><th>Role</th><th>Theater</th><th></th></tr>' +
+      '<div class="sec"><h3>Logins</h3><table class="tbl"><tr><th>Name</th><th>Email</th><th>Role</th><th>Theater</th><th>Extra tabs</th><th></th></tr>' +
       (profs || []).map(p => '<tr><td>' + esc(p.display_name || '') + '</td><td>' + esc(p.email || '') + '</td><td>' +
-        (p.role === 'admin' ? 'Admin' : '<select data-role-for="' + p.user_id + '" aria-label="Role for ' + esc(p.display_name || p.email || '') + '">' + roleOptions(p.role) + '</select>') + '</td><td>' + (p.role === 'admin' ? 'All' : esc(tname(p.theater_id))) + '</td><td>' +
+        (p.role === 'admin' ? 'Admin' : '<select data-role-for="' + p.user_id + '" aria-label="Role for ' + esc(p.display_name || p.email || '') + '">' + roleOptions(p.role) + '</select>') + '</td><td>' + (p.role === 'admin' ? 'All' : esc(tname(p.theater_id))) + '</td><td>' + (p.role === 'admin' ? 'All' : tabChecks(k => 'data-see="' + k + '" data-uid="' + p.user_id + '"' + (p[k] ? ' checked' : ''))) + '</td><td>' +
         (p.user_id === me.user_id ? '<small>(you)</small>' : '<button class="btn small danger" data-act="rmUser" data-uid="' + p.user_id + '">Remove access</button>') + '</td></tr>').join('') +
       '</table>' +
       '<div class="box" style="margin-top:12px"><h4>Add a login</h4><div class="inline">' +
@@ -862,8 +871,8 @@ async function openAdmin(){
       '<div><label class="f">Temporary password</label><input id="nuPass" type="text" placeholder="8+ characters"></div>' +
       '<div><label class="f">Role</label><select id="nuRole">' + roleOptions('staff') + '<option value="admin">Admin</option></select></div>' +
       '<div><label class="f">Theater</label><select id="nuTheater">' + theaters.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div>' +
-      '<div><button class="btn primary" data-act="addUser">Create login</button></div></div>' +
-      '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own. A theater owner sees everything at their theater, including renovation costs, but can only leave comments.</p></div></div></div>';
+      '</div><label class="f">Extra tabs this login can see</label>' + tabChecks(k => 'data-new="' + k + '"') + '<div style="margin-top:12px"><button class="btn primary" data-act="addUser">Create login</button></div>' +
+      '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own. Everyone sees the Maintenance Log. Renovation (which includes costs) and Heating &amp; Cooling stay hidden until you tick them. A theater owner can look at tickets but not change them.</p></div></div></div>';
 
     dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
     dlg.querySelectorAll('[data-role-for]').forEach(sel => {
@@ -876,6 +885,15 @@ async function openAdmin(){
           was = sel.value; toast('Role changed to ' + THEATER_ROLES[was]);
         } catch (err) { sel.value = was; toast('Role not changed: ' + errMsg(err)); }
       };
+    });
+    dlg.querySelectorAll('[data-see]').forEach(c => c.onchange = async () => {
+      const k = c.dataset.see;
+      try {
+        const {data, error} = await sb.from('profiles').update({[k]:c.checked}).eq('user_id', c.dataset.uid).select('user_id');
+        if (error) throw error;
+        if (!data || !data.length) throw new Error('that login was not found');
+        toast(TABS[k] + (c.checked ? ' is now visible to them' : ' is now hidden from them'));
+      } catch (err) { c.checked = !c.checked; toast('Not changed: ' + errMsg(err)); }
     });
     dlg.querySelectorAll('[data-logo]').forEach(inp => inp.onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
@@ -921,7 +939,7 @@ async function openAdmin(){
         const {data, error} = await tmp.auth.signUp({email, password:pass});
         if (error) throw error;
         if (!data.user || (data.user.identities && data.user.identities.length === 0)) throw new Error('That email already has an account.');
-        const {error:e2} = await sb.from('profiles').insert({user_id:data.user.id, email, display_name:name || email, role, theater_id: role === 'admin' ? null : tid});
+        const {error:e2} = await sb.from('profiles').insert({user_id:data.user.id, email, display_name:name || email, role, theater_id: role === 'admin' ? null : tid, see_reno:$('[data-new=see_reno]', dlg).checked, see_hvac:$('[data-new=see_hvac]', dlg).checked});
         if (e2) throw e2;
         toast('Login created'); await draw();
       }
@@ -947,7 +965,8 @@ $('#q').oninput = e => { F.q = e.target.value.trim(); render(); };
 $('#fSort').onchange = e => { F.sort = e.target.value; render(); };
 $('#fPrioF').innerHTML = '<option value="all">All priorities</option>' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('');
 $('#fPrioF').onchange = e => { F.prio = e.target.value; render(); };
-$('#list').onclick = async e => {
+$('#list').onclick = onTicketClick;
+async function onTicketClick(e){
   const c = e.target.closest('.card'); if (!c) return;
   const t = tickets.find(x => x.id === c.dataset.id); if (!t) return;
   const act = e.target.dataset.act;
@@ -957,7 +976,7 @@ $('#list').onclick = async e => {
     else if (act === 'restore'){ await setStatus(t, 'open', reopenNote(t)); await loadAll(); toast('Back on the open list'); }
     else openTicket(t.id);
   } catch (err) { toast('Error: ' + errMsg(err)); }
-};
+}
 $('#photoDlg').onclick = () => $('#photoDlg').close();
 $('#exportBtn').onclick = async () => {
   const blob = new Blob([JSON.stringify({exportedAt:now(), theater:cur.name, tickets:await api.listTickets()}, null, 1)], {type:'application/json'});
