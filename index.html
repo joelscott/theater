@@ -145,6 +145,18 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 @media print{@page{margin:12mm}.est table{font-size:12px}.est small{font-size:11px}.est th,.est td{padding-top:3px;padding-bottom:3px}.est .eg th{padding-top:9px;font-size:13px}.est .et td{font-size:15px}.est h3,.est .eg{break-after:avoid}:root{--bg:#fff;--ink:#000;--mute:#444;--card:#fff;--line:#bbb}body:has(#estDlg[open])>*:not(#estDlg){display:none!important}body:has(#estDlg[open]) #estDlg{position:static;width:auto;max-width:none;max-height:none;overflow:visible;border:0;margin:0}#estDlg::backdrop{display:none}.noprint{display:none!important}.est tr{break-inside:avoid}}
 ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 .redit{margin-top:20px}.redit summary{cursor:pointer;font-weight:600}#renoDlg input[type=range]{padding:0;accent-color:var(--accent)}.rform{margin-top:8px}.rfoot{margin-top:22px}
+.secs{flex-wrap:wrap}
+#hvacSec h2{margin:0;font-size:22px}#hvacSec h3,#hvacDlg h3{margin:22px 0 8px;font-size:17px}.hcards{display:flex;flex-direction:column;gap:8px}#hvacSec .card h3{margin:0}#hvacSec .card .row1{flex-wrap:wrap}#hvacSec .rhead .hint{margin:4px 0 0}
+.roof{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 14px 10px}.rmap{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:clamp(6px,2vw,18px)}
+.ru{aspect-ratio:1;max-height:110px;width:100%;border:2px solid var(--c);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:0}.ru:hover{background:var(--bg)}.ru small{font-size:12px;color:var(--mute)}.ru b{font-size:24px}
+.rdir{display:flex;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--mute)}
+.hck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.hck input,.hpick input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.hpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.hpick label{display:flex;gap:8px;align-items:center}
+.hdue{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column}.hdue span{color:var(--mute);font-size:14px}.hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.hq{display:flex;flex-wrap:wrap;gap:8px}
+.hspec{margin:16px 0 0}.hspec>div{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.hspec dt{color:var(--mute);font-size:14px}.hspec dd{margin:0;overflow-wrap:anywhere}
+.hph{margin-bottom:10px;gap:12px}.hph figure{margin:0;width:120px}.hph .ph{width:120px;height:120px}.hph figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+.htips{margin:0 0 6px;padding:12px 14px 12px 32px;border:1px solid var(--line);border-left:5px solid #b45309;border-radius:8px}.htips li+li{margin-top:6px}.hmore summary{cursor:pointer;padding:6px 0;font-size:15px}
+#hTodo{flex-wrap:wrap}#hTxt{flex:1 1 200px;width:auto}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -173,7 +185,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 
 <div class="wrap" id="appView" hidden>
   <header class="top">
-    <div class="brand"><img id="theaterLogo" class="logo" alt="" width="52" height="52" hidden><div><h1 id="theaterName">Theater</h1><span id="oneSec">Maintenance Log</span><nav class="secs" id="secs" hidden><button data-sec="maint">Maintenance Log</button><button data-sec="reno">Renovation</button></nav></div></div>
+    <div class="brand"><img id="theaterLogo" class="logo" alt="" width="52" height="52" hidden><div><h1 id="theaterName">Theater</h1><span id="oneSec">Maintenance Log</span><nav class="secs" id="secs" hidden><button data-sec="maint">Maintenance Log</button><button data-sec="reno">Renovation</button><button data-sec="hvac">Heating &amp; Cooling</button></nav></div></div>
     <div class="who">
       <select id="theaterSel" hidden title="Switch theater"></select>
       <button class="btn small" id="adminBtn" hidden>Admin</button>
@@ -205,6 +217,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
     </div>
   </details>
   </div>
+  <div id="hvacSec" hidden></div>
   <section id="renoSec" hidden></section>
 </div>
 
@@ -212,6 +225,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 <dialog id="fixDlg"></dialog>
 <dialog id="pinDlg" class="wide"></dialog>
 <dialog id="renoDlg"></dialog>
+<dialog id="hvacDlg"></dialog>
 <dialog id="estDlg"></dialog>
 <dialog id="adminDlg" class="wide"></dialog>
 <dialog id="pwDlg"></dialog>
@@ -221,6 +235,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="renovation.js?v=6"></script>
+<script src="hvac.js?v=1"></script>
 <script>
 'use strict';
 /* ============================== CONFIG ============================== */
@@ -414,7 +429,7 @@ async function enter(){
   cur = theaters.find(t => t.id === saved) || theaters[0];
   show('#adminBtn', me.role === 'admin');
   screen('#appView');
-  await showSection(me.role === 'owner' ? 'reno' : 'maint');
+  await showSection(location.hash === '#hvac' ? 'hvac' : me.role === 'owner' ? 'reno' : 'maint');
 }
 
 async function loadTheaters(){
@@ -428,13 +443,14 @@ async function loadTheaters(){
 let sec = 'maint';
 const canReno = () => me.role === 'admin' || me.role === 'owner';
 async function showSection(name){
-  sec = canReno() ? name : 'maint';
-  show('#secs', canReno()); show('#oneSec', !canReno());
+  sec = name === 'reno' && !canReno() ? 'maint' : name;
+  show('#secs', true); show('#oneSec', false); show('#secs [data-sec=reno]', canReno());
   document.querySelectorAll('#secs button').forEach(b => { b.classList.toggle('on', b.dataset.sec === sec); b.setAttribute('aria-pressed', b.dataset.sec === sec); });
-  show('#maintSec', sec === 'maint'); show('#renoSec', sec === 'reno');
+  show('#maintSec', sec === 'maint'); show('#renoSec', sec === 'reno'); show('#hvacSec', sec === 'hvac');
   show('#newBtn', sec === 'maint' && me.role !== 'owner');
   renderHeader();
-  if (sec === 'reno'){ $('#renoSec').innerHTML = '<div class="empty">Loading…</div>'; await rRefresh(); } else await loadAll();
+  if (sec === 'reno'){ $('#renoSec').innerHTML = '<div class="empty">Loading…</div>'; await rRefresh(); }
+  else if (sec === 'hvac'){ $('#hvacSec').innerHTML = '<div class="empty">Loading…</div>'; await hRefresh(); } else await loadAll();
 }
 
 function renderHeader(){
@@ -442,7 +458,7 @@ function renderHeader(){
   logo.hidden = !cur.logo;
   if (cur.logo) logo.src = cur.logo; else logo.removeAttribute('src');
   $('#theaterName').textContent = cur.name;
-  document.title = cur.name + (sec === 'reno' ? ' — Renovation' : ' — Maintenance Log');
+  document.title = cur.name + (sec === 'reno' ? ' — Renovation' : sec === 'hvac' ? ' — Heating & Cooling' : ' — Maintenance Log');
   const sel = $('#theaterSel');
   sel.hidden = !(me.role === 'admin' && theaters.length > 1);
   sel.innerHTML = theaters.map(t => '<option value="' + t.id + '"' + (t.id === cur.id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
@@ -462,7 +478,7 @@ $('#forgot').onclick = async () => {
   $('#lErr').textContent = error ? error.message : 'If that email has a login, a reset link is on its way.';
 };
 async function signOut(){ await sb.auth.signOut(); me = null; cur = null; tickets = []; urlCache.clear();
-  Object.assign(R, {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'}); $('#renoSec').innerHTML = ''; $('#renoDlg').innerHTML = '';
+  Object.assign(R, {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'}); $('#renoSec').innerHTML = ''; $('#renoDlg').innerHTML = ''; Object.assign(H, {units:[], log:[], todos:[], tix:[], key:null}); H.pics.forEach(u => URL.revokeObjectURL(u)); H.pics.clear(); $('#hvacSec').innerHTML = ''; $('#hvacDlg').innerHTML = '';
   screen('#loginView'); }
 $('#outBtn').onclick = signOut; $('#noAccessOut').onclick = signOut;
 
