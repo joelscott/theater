@@ -3,8 +3,8 @@
    Only admins and the theater's owner can read this data; only admins can change it. The database enforces both. */
 const R = {projects:[], id:null, items:[], log:[], costs:[], docs:[], mats:[], matOpen:new Set(), tab:'items'};
 const R_STATUS = {
-  not_started:{label:'Not started', color:'#7a8b99'}, in_progress:{label:'In progress', color:'#1e88e5'},
-  on_hold:{label:'On hold', color:'#b45309'}, done:{label:'Done', color:'#2e7d32'}
+  not_started:{label:'Not started', color:'#5b6873'}, in_progress:{label:'In progress', color:'#1558a0'},
+  on_hold:{label:'On hold', color:'#96400a'}, done:{label:'Done', color:'#2e7d32'}
 };
 const R_COST = {labor:'Labor', materials:'Materials', outside:'Outside contractor', other:'Other'};
 const R_DOC = {estimate:'Estimate', invoice:'Invoice or receipt', drawing:'Drawing', permit:'Permit', other:'Other'};
@@ -18,7 +18,7 @@ const opts = (map, sel) => Object.entries(map).map(([v, n]) => '<option value="'
 const localDay = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const ok = r => { if (r.error) throw r.error; return r.data; };
 const changed = r => { const d = ok(r); if (!d || !d.length) throw new Error('Nothing was changed. Your login may not have permission.'); return d; };
-const rGuard = fn => async e => { try { await fn(e); } catch (err) { toast('Error: ' + errMsg(err)); } };
+const rGuard = fn => async e => { try { await fn(e); } catch (err) { toast('That didn’t work. ' + errMsg(err)); } };
 function parseMoney(v, blankOk){
   const s = String(v).replace(/[$,\s]/g, '');
   if (!s && blankOk) return null;
@@ -59,7 +59,7 @@ async function logList(list, showItem){
     const urls = await Promise.all((l.photos || []).map(p => signed('project-files', p)));
     const isIssue = l.kind === 'issue';
     return '<li class="' + (l.kind === 'system' ? 'sys' : '') + (isIssue && !l.resolved_at ? ' iss' : '') + '">' +
-      '<div class="nt">' + (l.kind === 'system' ? '' : '<b>' + (isIssue ? (l.resolved_at ? '✓ Resolved issue' : '⚠ Open issue') : R_KIND[l.kind]) + '</b> ') + esc(l.body) + '</div>' +
+      '<div class="nt">' + (l.kind === 'system' ? '' : '<b>' + (isIssue ? (l.resolved_at ? 'Resolved issue' : 'Open issue') : R_KIND[l.kind]) + '</b> ') + esc(l.body) + '</div>' +
       (urls.length ? '<div class="photos">' + urls.map((u, i) => '<div class="ph"><img data-big src="' + esc(u) + '" alt="Progress photo ' + (i + 1) + '"></div>').join('') + '</div>' : '') +
       '<div class="nm">' + (showItem && l.item_id ? '<a class="ilink" data-open="' + l.item_id + '">' + esc(rItemName(l.item_id)) + '</a> · ' : '') + (l.author_name ? esc(l.author_name) + ' · ' : '') + fmt(l.created_at) +
       (l.resolved_at ? ' · resolved ' + fmt(l.resolved_at) + (l.resolved_by_name ? ' by ' + esc(l.resolved_by_name) : '') : '') +
@@ -170,6 +170,16 @@ const entryForm = () => rAdmin()
     '<div class="inline" style="margin-top:8px"><label class="btn small">+ Add photos<input type="file" accept="image/*" multiple data-ephotos hidden></label><button class="btn small primary" data-act="addEntry">Add to log</button></div></div>'
   : '<div class="addnote"><input id="eText" data-keep placeholder="Leave a comment or question…"><button class="btn" data-act="addEntry">Send</button></div>';
 
+/* Percent done, weighted by quoted price; optional work never counts. */
+function rTotals(){
+  const live = R.items.filter(i => !i.archived_at), base = live.filter(i => !i.optional), quoted = sum(base, i => i.quoted), p = rProject();
+  const pct = quoted ? Math.round(sum(base.filter(i => +i.quoted > 0), i => i.quoted * i.percent) / quoted) : (base.length ? Math.round(sum(base, i => i.percent) / base.length) : 0);
+  return {live, base, quoted, pct, mat:p ? matTotals(R.mats.filter(m => !m.optional), p.materials_tax).total : 0, spent:sum(R.costs, c => c.amount), done:base.filter(i => i.status === 'done').length};
+}
+function rAnswer(){
+  if (!rProject()) return {short:'No projects yet'};
+  const t = rTotals(); return {short:t.pct + '% done'};
+}
 /* ---------- main page ---------- */
 async function rRender(){
   const box = $('#renoSec'), p = rProject();
@@ -185,7 +195,7 @@ async function rRender(){
   const n = s => base.filter(i => i.status === s).length;
 
   const mt = matTotals(R.mats.filter(m => !m.optional), p.materials_tax), hasMat = R.mats.some(m => !m.optional);
-  const matText = i => { const e = itemMat(i); return e ? ' · est. materials ' + money(e.amt) + (e.optional ? ' (optional)' : '') : ''; };
+  const matText = i => { const e = itemMat(i); return e ? ' · materials about ' + money(e.amt) + (e.optional ? ' (optional)' : '') : ''; };
   let body = '';
   if (R.tab === 'items'){
     const areas = [...new Set(live.map(i => i.area))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
@@ -193,35 +203,31 @@ async function rRender(){
       const list = live.filter(i => i.area === a);
       return '<h3 class="rarea">' + esc(a) + ' <small>' + money(sum(list.filter(i => !i.optional), i => i.quoted)) + (hasMat ? ' labor' : ' quoted') + '</small></h3>' + list.map(i => {
         const c = R.costs.filter(x => x.item_id === i.id), k = openIssues(i.id).length;
-        return '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:' + R_STATUS[i.status].color + '"><div class="bar"></div><div class="body"><div class="row1">' + statusBadge(i.status) + '<h3>' + esc(i.title) + '</h3></div>' +
+        return '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:' + R_STATUS[i.status].color + '"><div class="body"><div class="row1"><h3>' + esc(i.title) + '</h3>' + statusBadge(i.status) + '</div>' +
           '<div class="rprog">' + bar(i.percent, R_STATUS[i.status].color) + '<span>' + i.percent + '%</span></div>' +
-          '<div class="meta">' + (hasMat ? 'Labor ' : 'Quoted ') + money(i.quoted) + matText(i) + (i.optional ? ' · <b>optional, not in the total</b>' : i.is_added ? ' · added work' : '') + (c.length ? ' · spent ' + money(sum(c, x => x.amount)) : '') + (k ? ' · <b class="badtxt">⚠ ' + k + (k === 1 ? ' open issue' : ' open issues') + '</b>' : '') + '</div></div></article>';
+          '<div class="meta">' + (hasMat ? 'Labor ' : 'Quoted ') + money(i.quoted) + matText(i) + (i.optional ? ' · <b>optional, not in the total</b>' : i.is_added ? ' · added work' : '') + (c.length ? ' · spent ' + money(sum(c, x => x.amount)) : '') + (k ? ' · <b class="badtxt">' + k + (k === 1 ? ' open issue' : ' open issues') + '</b>' : '') + '</div></div></article>';
       }).join('');
     }).join('') + (live.length ? '' : '<div class="empty">No items yet.</div>') + (rAdmin() ? '<p><button class="btn primary" data-act="newItem">+ Add item</button></p>' : '');
-  } else if (R.tab === 'updates') body = '<p class="hint">Everything logged on this project, newest first.</p>' + entryForm() + await logList(R.log, true);
-  else if (R.tab === 'materials') body = matPage(p, quoted);
-  else if (R.tab === 'costs') body = '<p class="hint">Money actually spent. Costs for one item can be logged inside that item.</p>' + costForm() + costTable(R.costs, true);
+  } else if (R.tab === 'updates') body = entryForm() + await logList(R.log, true);
+  else if (R.tab === 'money') body = '<h3>Spent so far: ' + money(spent) + '</h3>' + costTable(R.costs, true) + (rAdmin() ? '<details class="more"><summary>' + ic('caret-right') + 'Add something you spent</summary>' + costForm() + '</details>' : '') + '<h3>Materials estimate</h3>' + matPage(p, quoted);
   else if (R.tab === 'docs') {
-    const auto = [live.length ? ['laborEst', 'Labor estimate', 'Work items'] : 0, hasMat ? ['estimate', 'Materials estimate', 'Materials'] : 0].filter(Boolean), up = R.docs.filter(d => !d.archived_at);
-    body = docForm() + (auto.length ? '<ul class="rrows">' + auto.map(x => '<li><div class="grow"><a class="ilink" data-act="' + x[0] + '" role="button" tabindex="0">' + x[1] + '</a><div class="nm">Print or save as PDF · always matches the ' + x[2] + ' tab</div></div></li>').join('') + '</ul>' : '') + (auto.length && !up.length ? '' : await docList(up, true));
+    const auto = [live.length ? ['laborEst', 'Labor estimate', 'Work'] : 0, hasMat ? ['estimate', 'Materials estimate', 'Money'] : 0].filter(Boolean), up = R.docs.filter(d => !d.archived_at);
+    body = (auto.length ? '<ul class="rrows">' + auto.map(x => '<li><div class="grow"><a class="ilink" data-act="' + x[0] + '" role="button" tabindex="0">' + x[1] + '</a><div class="nm">Print or save as PDF · always matches the ' + x[2] + ' tab</div></div></li>').join('') + '</ul>' : '') + (auto.length && !up.length ? '' : await docList(up, true)) + (rAdmin() ? '<details class="more"><summary>' + ic('caret-right') + 'Upload a document</summary>' + docForm() + '</details>' : '') + '<p><button class="btn" data-rtab="archive">See archived items</button></p>';
   }
   else {
     const old = R.items.filter(i => i.archived_at), od = R.docs.filter(d => d.archived_at);
-    body = '<h3>Archived items</h3>' + (old.length ? old.map(i => '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:#7a8b99"><div class="bar"></div><div class="body"><div class="row1">' + statusBadge(i.status) + '<h3>' + esc(i.area + ': ' + i.title) + '</h3></div><div class="meta">Quoted ' + money(i.quoted) + '</div></div></article>').join('') : '<p class="hint">None.</p>') +
+    body = '<p><button class="btn" data-rtab="docs">Back to documents</button></p><h3>Archived items</h3>' + (old.length ? old.map(i => '<article class="card" data-open="' + i.id + '" tabindex="0" role="button" style="--pc:#5b6873"><div class="bar"></div><div class="body"><div class="row1">' + statusBadge(i.status) + '<h3>' + esc(i.area + ': ' + i.title) + '</h3></div><div class="meta">Quoted ' + money(i.quoted) + '</div></div></article>').join('') : '<p class="hint">None.</p>') +
       '<h3>Archived documents</h3>' + await docList(od, true);
   }
 
-  const keep = rSnapshot(box);
-  box.innerHTML = '<div class="rhead"><div><h2>' + esc(p.name) + (p.archived_at ? ' <small>(archived)</small>' : '') + '</h2><p class="hint">' + esc(p.summary) + '</p></div><div class="inline">' + pick + (rAdmin() ? '<button class="btn small ghost" data-act="editProject">Edit project</button>' : '') + tools + '</div></div>' +
-    '<div class="rstats"><div class="rstat"><span>Overall progress</span><b>' + pct + '%</b>' + bar(pct) + '<small>' + n('done') + ' of ' + base.length + ' items done · ' + n('in_progress') + ' in progress' + (n('on_hold') ? ' · ' + n('on_hold') + ' on hold' : '') + '</small></div>' +
-    '<div class="rstat"><span>' + (hasMat ? 'Labor quoted' : 'Quoted') + '</span><b>' + money(quoted) + '</b><small>' + (extra ? money(orig) + ' original + ' + money(extra) + ' added work' : 'Original quote') + (base.some(i => i.quoted == null) ? ' · ' + base.filter(i => i.quoted == null).length + ' not priced yet' : '') + (optSum ? ' · ' + money(optSum) + ' optional, not included' : '') + '</small></div>' +
-    (hasMat ? '<div class="rstat"><span>Materials estimate</span><b>' + money(mt.total) + '</b><small>With tax · ' + money(cents(quoted + mt.total)) + ' with labor</small></div>' : '') +
-    '<div class="rstat"><span>Spent so far</span><b>' + money(spent) + '</b><small>' + (by.length ? by.map(x => R_COST[x[0]] + ' ' + money(x[1])).join(' · ') : 'No costs logged yet') + '</small></div>' +
-    '<div class="rstat"><span>Open issues</span><b class="' + (iss.length ? 'badtxt' : '') + '">' + iss.length + '</b><small>' + (R.log[0] ? 'Last update ' + ago(R.log[0].created_at) : 'No updates yet') + '</small></div></div>' +
-    (p.cost_note ? '<p class="rnote">' + esc(p.cost_note) + '</p>' : '') +
-    '<nav class="tabs rtabs">' + [['items', 'Work items', live.length], ['materials', 'Materials', R.mats.length || null], ['updates', 'Updates', null], ['costs', 'Spent', null], ['docs', 'Documents', R.docs.filter(d => !d.archived_at).length + (hasMat ? 1 : 0) + (live.length ? 1 : 0)], ['archive', 'Archive', null]]
-      .map(t => '<button data-rtab="' + t[0] + '" class="' + (R.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] == null ? '' : ' <b>' + t[2] + '</b>') + '</button>').join('') + '</nav><div>' + body + '</div>' +
-    '<p class="hint rfoot">Overall progress is weighted by quoted price, so bigger jobs count for more.</p>';
+  const keep = rSnapshot(box), grand = cents(quoted + mt.total);
+  const fact = (k, v, s) => '<li><span class="grow">' + k + (s ? '<div class="nm">' + s + '</div>' : '') + '</span><b class="amt">' + v + '</b></li>';
+  box.innerHTML = (pick ? '<label class="f" for="rPick">Project</label>' + pick : '') +
+    '<div class="answer"><div class="prog"><p>' + esc(p.name) + (p.archived_at ? ' (archived)' : '') + '</p><h2>' + pct + '% done</h2>' + bar(pct) + '<p>' + n('done') + ' of ' + base.length + ' jobs finished' + (n('in_progress') ? ', ' + n('in_progress') + ' under way' : '') + (n('on_hold') ? ', ' + n('on_hold') + ' on hold' : '') + '.</p></div></div>' +
+    '<ul class="rrows facts">' + fact(hasMat ? 'Expected cost' : 'Labor quoted', money(grand), hasMat ? money(quoted) + ' labor and ' + money(mt.total) + ' materials' : '') + fact('Spent so far', money(spent), by.map(x => R_COST[x[0]] + ' ' + money(x[1])).join(', ')) + (iss.length ? fact('<span class="badtxt">Open issues</span>', iss.length) : '') + '</ul>' +
+    '<nav class="tabs">' + [['items', 'Work'], ['money', 'Money'], ['updates', 'Updates'], ['docs', 'Papers']].map(t => '<button data-rtab="' + t[0] + '"' + (R.tab === t[0] || (t[0] === 'docs' && R.tab === 'archive') ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</nav><div>' + body + '</div>' +
+    '<details class="more"><summary>' + ic('caret-right') + 'About this project and its numbers</summary>' + (p.summary ? '<p>' + esc(p.summary) + '</p>' : '') + (p.cost_note ? '<p>' + esc(p.cost_note) + '</p>' : '') + '<p>Labor: ' + money(orig) + ' original quote' + (extra ? ' plus ' + money(extra) + ' added work' : '') + '.' + (optSum ? ' ' + money(optSum) + ' of optional work isn’t included.' : '') + ' The percent done counts bigger jobs for more.</p>' +
+    (rAdmin() ? '<p class="inline"><button class="btn" data-act="editProject">Change project details</button><button class="btn" data-act="newProject">Start a new project</button></p>' : '') + '</details>';
   rRestore(box, keep);
   rWire(box, null);
 }
