@@ -1,0 +1,9 @@
+/* color options to choose from: ?color=navy | teal | gold | walnut | red */
+html[data-color=navy]{--accent:#1d4470;--onacc:#fff;--bg:#f3f5f7;--soft:#e3e9f0;--line:#cfd6de}html[data-color=navy] .btn.primary{background:#1d4470;border-color:#1d4470}
+@media (prefers-color-scheme:dark){html[data-color=navy]{--accent:#2f6aa8;--onacc:#fff;--tint:#a9cdf5;--bg:#161412;--soft:#2b2723;--line:#453f38}html[data-color=navy] .btn.primary{background:#2f6aa8;border-color:#2f6aa8}}
+html[data-color=teal]{--accent:#0e5a5c;--onacc:#fff;--bg:#f3f5f1;--soft:#dfebe8;--line:#cdd8d3}html[data-color=teal] .btn.primary{background:#0e5a5c;border-color:#0e5a5c}
+@media (prefers-color-scheme:dark){html[data-color=teal]{--accent:#1c7a7b;--onacc:#fff;--tint:#8fd6d4;--bg:#161412;--soft:#2b2723;--line:#453f38}html[data-color=teal] .btn.primary{background:#1c7a7b;border-color:#1c7a7b}}
+html[data-color=gold]{--accent:#7a5200;--onacc:#1c1917;--bg:#f7f4ec;--soft:#f3e6c4;--line:#dcd2bb}html[data-color=gold] .btn.primary{background:#edb52f;border-color:#edb52f}
+@media (prefers-color-scheme:dark){html[data-color=gold]{--accent:#edb52f;--onacc:#1c1917;--tint:#f5c95c;--bg:#161412;--soft:#2b2723;--line:#453f38}html[data-color=gold] .btn.primary{background:#edb52f;border-color:#edb52f}}
+html[data-color=walnut]{--accent:#6b4226;--onacc:#fff;--bg:#f7f3ec;--soft:#eee2d3;--line:#dccfbe}html[data-color=walnut] .btn.primary{background:#6b4226;border-color:#6b4226}
+@media (prefers-color-scheme:dark){html[data-color=walnut]{--accent:#8f5f3a;--onacc:#fff;--tint:#e8bd97;--bg:#161412;--soft:#2b2723;--line:#453f38}html[data-color=walnut] .btn.primary{background:#8f5f3a;border-color:#8f5f3a}}
