@@ -8,7 +8,6 @@
 <style>
 
 :root{--bg:#f5f2ec;--ink:#201d1a;--mute:#6f675d;--card:#fff;--line:#e0d9cc;--accent:#8c1c13;--field:#fbfaf7}
-@media (prefers-color-scheme:dark){:root{--bg:#171513;--ink:#efe9df;--mute:#a39a8c;--card:#221f1c;--line:#38332d;--accent:#c9473d;--field:#1b1917}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:900px;margin:0 auto;padding:0 16px 60px}
@@ -105,7 +104,6 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 .inline>div{flex:1 1 150px}
 .stat{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13.5px;color:var(--mute)}
 .stat .good{color:#2e7d32;font-weight:600}.stat .wait{color:#b45309;font-weight:600}.stat .bad{color:#c62828;font-weight:600}
-@media (prefers-color-scheme:dark){.stat .good{color:#81c784}.stat .wait{color:#f0b429}.stat .bad{color:#ef9a9a}}
 .mrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}.mrow .mN{flex:1;min-width:0}.mrow .mC{width:100px;flex:none}
 .repair{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}.repair h3{margin:0 0 6px;font-size:16px}.repair p{margin:0 0 8px}
 .rfix{margin-bottom:10px}.rfix>div:not(.nm){display:flex;justify-content:space-between;gap:12px;padding:3px 0}.rfix .tt{border-top:1px solid var(--line)}
@@ -131,8 +129,7 @@ ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
 .rmoney{display:flex;flex-wrap:wrap;gap:4px 22px;margin:12px 0 0}
 .rrows{list-style:none;margin:8px 0;padding:0}.rrows li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.rrows .grow{min-width:0;overflow-wrap:anywhere}.amt{font-weight:600;font-variant-numeric:tabular-nums}
 .ilink{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-.badtxt{color:#c62828}@media (prefers-color-scheme:dark){.badtxt{color:#ef9a9a}}
-.mgrp{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}
+.badtxt{color:#c62828}.mgrp{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}
 .mgrp summary{display:flex;align-items:center;gap:10px;padding:13px 0;cursor:pointer;list-style:none}.mgrp summary::-webkit-details-marker{display:none}
 .mgrp summary:before{content:"›";font-size:20px;line-height:1;color:var(--mute);width:12px;text-align:center;transition:transform .15s}.mgrp[open] summary:before{transform:rotate(90deg)}
 .mgrp summary small{color:var(--mute);font-size:14px;margin-left:8px}.mgrp .rrows{margin:0;border-top:1px solid var(--line)}.mgrp .rrows li:last-child{border-bottom:0}
@@ -160,9 +157,7 @@ ul.notes li.iss{border-color:#c62828;border-left-width:4px}
 #hTodo{flex-wrap:wrap}#hTxt{flex:1 1 200px;width:auto}
 [hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="ui.css?v=2">
-<link rel="stylesheet" href="colors.css?v=1">
-<script>(()=>{let c=new URLSearchParams(location.search).get('color');try{if(c)localStorage.setItem('previewColor',c);else c=localStorage.getItem('previewColor')}catch(e){}if(c)document.documentElement.dataset.color=c})()</script>
+<link rel="stylesheet" href="ui.css?v=3">
 </head>
 <body>
 
