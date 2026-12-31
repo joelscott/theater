@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Theater Maintenance Log</title>
+<style>
+
+:root{--bg:#f5f2ec;--ink:#201d1a;--mute:#6f675d;--card:#fff;--line:#e0d9cc;--accent:#8c1c13;--field:#fbfaf7}
+@media (prefers-color-scheme:dark){:root{--bg:#171513;--ink:#efe9df;--mute:#a39a8c;--card:#221f1c;--line:#38332d;--accent:#c9473d;--field:#1b1917}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 10px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:52px;height:52px;flex:none;background:#fff;border:1px solid var(--line);border-radius:50%;object-fit:contain}
+@media (max-width:560px){.top{flex-wrap:wrap}.brand{flex-basis:100%}}
+.brand h1{margin:0;font-size:21px;letter-spacing:.2px}
+.brand span{color:var(--mute);font-size:14px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:10px;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ghost{background:transparent}
+.btn.danger{color:#c62828;border-color:#c62828;background:transparent}
+.btn.small{padding:6px 10px;font-size:14px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:inherit;color:var(--mute);cursor:pointer}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tabs b{background:var(--line);border-radius:99px;padding:1px 8px;font-size:13px;margin-left:4px;color:var(--ink)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:9px;padding:9px 11px;width:100%}
+.filters input{flex:1 1 200px;width:auto}
+.filters select{flex:0 1 auto;width:auto}
+#list{display:flex;flex-direction:column;gap:10px}
+.card{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
+.card:hover{border-color:var(--mute)}
+.card .bar{width:6px;background:var(--pc);flex:none}
+.card .body{flex:1;padding:12px 14px;min-width:0}
+.card .row1{display:flex;align-items:center;gap:8px}
+.card h3{margin:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{color:#fff;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;flex:none}
+.meta{color:var(--mute);font-size:14px;margin-top:3px}
+.desc{margin:6px 0 0;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .actions{display:flex;align-items:center;padding:0 12px}
+.empty{text-align:center;color:var(--mute);padding:40px 10px;border:1px dashed var(--line);border-radius:12px}
+details.tools{margin-top:30px;color:var(--mute);font-size:14px}
+details.tools summary{cursor:pointer}
+details.tools .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--card);color:var(--ink);width:min(720px,96vw);max-height:92vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog.wide{width:min(1100px,98vw)}
+.dlgform{padding:18px}
+.dhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.dhead h2{margin:0;font-size:20px}
+.x{background:none;border:0;font-size:22px;color:var(--mute);cursor:pointer;padding:4px 8px}
+label.f{display:block;margin:12px 0 4px;font-size:14px;font-weight:600;color:var(--mute)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.grow{flex:1}
+.photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.ph{position:relative;width:92px;height:92px;border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.ph button{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:99px;width:22px;height:22px;cursor:pointer;line-height:1}
+.pinbox{border:1px dashed var(--line);border-radius:10px;padding:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pinprev{position:relative;width:240px;max-width:100%;cursor:pointer;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.pinprev img{display:block;width:100%}
+.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:none;line-height:0;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.pinprev .pin svg{width:18px;height:24px}
+.stage{position:relative;touch-action:none;user-select:none;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:crosshair}
+.stage img{display:block;width:100%;pointer-events:none}
+.pinbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pinbar select{width:auto}
+.hint{color:var(--mute);font-size:14px;margin:8px 0}
+ul.notes{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.notes li{background:var(--field);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+ul.notes li.sys{background:transparent;border-style:dashed;color:var(--mute)}
+.nt{white-space:pre-wrap}
+.nm{font-size:12.5px;color:var(--mute);margin-top:2px}
+.addnote{display:flex;gap:8px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99;max-width:90vw}
+#toast.on{opacity:1}
+#photoDlg{width:auto;background:transparent;border:0;overflow:visible}
+#photoDlg img{max-width:94vw;max-height:88vh;display:block;border-radius:8px;cursor:zoom-out}
+
+
+.auth{max-width:380px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.auth h1{margin:0 0 4px;font-size:22px}
+.auth p{color:var(--mute);margin:0 0 8px;font-size:14px}
+.auth .btn{width:100%;margin-top:16px}
+.auth a{color:var(--mute);font-size:14px;cursor:pointer;text-decoration:underline;display:inline-block;margin-top:12px}
+.err{color:#c62828;font-size:14px;margin-top:10px;min-height:1em}
+.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.who select{width:auto;max-width:180px}
+.who small{color:var(--mute)}
+.sec{margin-top:22px}
+.sec h3{margin:0 0 8px;font-size:16px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{color:var(--mute);font-weight:600}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.box h4{margin:0 0 6px}
+@media (max-width:560px){.tbl tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.tbl tr:first-child{display:none}.tbl td{border:0;padding:2px 0}.tbl td:empty{display:none}.tbl td select{width:auto}}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.inline>div{flex:1 1 150px}
+.stat{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13.5px;color:var(--mute)}
+.stat .good{color:#2e7d32;font-weight:600}.stat .wait{color:#b45309;font-weight:600}.stat .bad{color:#c62828;font-weight:600}
+@media (prefers-color-scheme:dark){.stat .good{color:#81c784}.stat .wait{color:#f0b429}.stat .bad{color:#ef9a9a}}
+.mrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}.mrow .mN{flex:1;min-width:0}.mrow .mC{width:100px;flex:none}
+.repair{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}.repair h3{margin:0 0 6px;font-size:16px}.repair p{margin:0 0 8px}
+.rfix{margin-bottom:10px}.rfix>div:not(.nm){display:flex;justify-content:space-between;gap:12px;padding:3px 0}.rfix .tt{border-top:1px solid var(--line)}
+.arcsum{margin:0 0 4px;font-size:15px}
+.card .actions{flex-direction:column;justify-content:center;gap:6px}
+@media (max-width:560px){.card{flex-wrap:wrap}.card .bar{width:100%;height:5px}.card .actions{flex-direction:row;width:100%;padding:0 14px 12px;justify-content:flex-start}}
+.secs{display:flex;gap:4px;margin-top:4px}
+.secs button{background:none;border:1px solid transparent;border-radius:99px;padding:3px 11px;margin-left:-1px;font:inherit;font-size:14px;color:var(--mute);cursor:pointer}
+.secs button:hover{border-color:var(--line)}
+.secs button.on{background:var(--card);border-color:var(--line);color:var(--ink);font-weight:600}
+.ro #saveBtn,.ro .addnote,.ro #pinBtn,.ro #pinRm,.ro .ph button,.ro label.btn{display:none}.ro #pinPrev{pointer-events:none}
+#renoSec h2{margin:0;font-size:22px}#renoSec h3,#renoDlg h3{margin:20px 0 8px;font-size:17px}
+#renoSec .card{margin-bottom:8px}#renoSec .card h3{margin:0;white-space:normal}#renoSec .card .row1{flex-wrap:wrap}
+.rhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin:10px 0}.rhead>div:first-child{flex:1 1 320px}.rhead .inline{align-items:center;align-content:flex-start}.rhead select{width:auto}
+.rstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.rstat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.rstat span,.rstat small,.rarea small{color:var(--mute);font-size:14px;font-weight:400}.rstat b{font-size:26px;line-height:1.2}
+.rbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;flex:1}.rbar i{display:block;height:100%;border-radius:99px}
+.rstat .rbar{flex:none;margin:3px 0}
+.rprog{display:flex;align-items:center;gap:10px;margin:8px 0 4px;font-size:14px}
+.rnote{border-left:3px solid var(--line);padding:2px 0 2px 12px;color:var(--mute);font-size:14px;margin:14px 0}
+.rtabs{overflow-x:auto;margin-top:14px}.rtabs button{white-space:nowrap}
+.rmoney{display:flex;flex-wrap:wrap;gap:4px 22px;margin:12px 0 0}
+.rrows{list-style:none;margin:8px 0;padding:0}.rrows li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.rrows .grow{min-width:0;overflow-wrap:anywhere}.amt{font-weight:600;font-variant-numeric:tabular-nums}
+.ilink{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.badtxt{color:#c62828}@media (prefers-color-scheme:dark){.badtxt{color:#ef9a9a}}
+.mgrp{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}
+.mgrp summary{display:flex;align-items:center;gap:10px;padding:13px 0;cursor:pointer;list-style:none}.mgrp summary::-webkit-details-marker{display:none}
+.mgrp summary:before{content:"›";font-size:20px;line-height:1;color:var(--mute);width:12px;text-align:center;transition:transform .15s}.mgrp[open] summary:before{transform:rotate(90deg)}
+.mgrp summary small{color:var(--mute);font-size:14px;margin-left:8px}.mgrp .rrows{margin:0;border-top:1px solid var(--line)}.mgrp .rrows li:last-child{border-bottom:0}
+.mtot{margin:14px 0 0;padding:0 14px}.mtot div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.mtot dt{color:var(--mute)}.mtot dd{margin:0;font-variant-numeric:tabular-nums}
+.mtot .big{border-top:1px solid var(--line);font-weight:600;font-size:18px;padding:9px 0}.mtot .big dt{color:inherit}
+.est h2{margin:0}.est h3{margin:22px 0 8px;font-size:17px}.est table{width:100%;border-collapse:collapse;font-size:14.5px}.est th,.est td{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.est .n{text-align:right;padding-right:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.est small{display:block;color:var(--mute);font-size:13px}.est small.u{display:inline}.est thead th{color:var(--mute);font-weight:600;font-size:13px}.est .eg th{padding-top:16px;font-size:16px}.est .tot td{border-bottom:0;padding:5px 0}.est .et td{font-weight:700;font-size:18px;border-top:2px solid var(--ink);padding-top:8px}
+.est .lab td:last-child{padding-left:16px}
+@media screen and (max-width:560px){.est thead{display:none}.est tr{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0}.est th,.est td{border:0!important;padding:0!important}.est tr>:first-child{flex:1}.est .ir td:first-child{flex:1 1 100%}.est .ir td:nth-child(2){flex:1}.est .ir td:nth-child(3){margin-right:22px;color:var(--mute)}.est .ir td:nth-child(3):before{content:"× "}.est .eg{padding-top:18px}.est .tot tr{border:0;padding:4px 0}.est .tot .et{border-top:2px solid var(--ink);padding-top:9px}}
+@media print{@page{margin:12mm}.est table{font-size:12px}.est small{font-size:11px}.est th,.est td{padding-top:3px;padding-bottom:3px}.est .eg th{padding-top:9px;font-size:13px}.est .et td{font-size:15px}.est h3,.est .eg{break-after:avoid}:root{--bg:#fff;--ink:#000;--mute:#444;--card:#fff;--line:#bbb}body:has(#estDlg[open])>*:not(#estDlg){display:none!important}body:has(#estDlg[open]) #estDlg{position:static;width:auto;max-width:none;max-height:none;overflow:visible;border:0;margin:0}#estDlg::backdrop{display:none}.noprint{display:none!important}.est tr{break-inside:avoid}}
+ul.notes li.iss{border-color:#c62828;border-left-width:4px}
+.redit{margin-top:20px}.redit summary{cursor:pointer;font-weight:600}#renoDlg input[type=range]{padding:0;accent-color:var(--accent)}.rform{margin-top:8px}.rfoot{margin-top:22px}
+.secs{flex-wrap:wrap}
+#hvacSec h2{margin:0;font-size:22px}#hvacSec h3,#hvacDlg h3{margin:22px 0 8px;font-size:17px}.hcards{display:flex;flex-direction:column;gap:8px}#hvacSec .card h3{margin:0}#hvacSec .card .row1{flex-wrap:wrap}#hvacSec .rhead .hint{margin:4px 0 0}
+.roof{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 14px 10px}.rmap{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:clamp(6px,2vw,18px)}
+.ru{aspect-ratio:1;max-height:110px;width:100%;border:2px solid var(--c);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:0}.ru:hover{background:var(--bg)}.ru small{font-size:12px;color:var(--mute)}.ru b{font-size:24px}
+.rdir{display:flex;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--mute)}
+.hck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.hck input,.hpick input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.tabck{display:flex;flex-wrap:wrap;gap:6px 18px}.hck{font-weight:400}
+.hpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.hpick label{display:flex;gap:8px;align-items:center}
+.hdue{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column}.hdue span{color:var(--mute);font-size:14px}.hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.hq{display:flex;flex-wrap:wrap;gap:8px}
+.hspec{margin:16px 0 0}.hspec>div{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.hspec dt{color:var(--mute);font-size:14px}.hspec dd{margin:0;overflow-wrap:anywhere}
+.hph{margin-bottom:10px;gap:12px}.hph figure{margin:0;width:120px}.hph .ph{width:120px;height:120px}.hph figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+.htips{margin:0 0 6px;padding:12px 14px 12px 32px;border:1px solid var(--line);border-left:5px solid #b45309;border-radius:8px}.htips li+li{margin-top:6px}.hmore summary{cursor:pointer;padding:6px 0;font-size:15px}
+#hTodo{flex-wrap:wrap}#hTxt{flex:1 1 200px;width:auto}
+[hidden]{display:none!important}
+</style>
+<link rel="stylesheet" href="ui.css?v=1">
+</head>
+<body>
+
+<div id="setup" class="auth" hidden>
+  <h1>Setup needed</h1>
+  <p>Open <b>config.js</b> and paste in the Supabase project URL and anon key, then reload.</p>
+</div>
+
+<form id="loginView" class="auth" hidden>
+  <h1>Welcome</h1>
+  <p>Sign in with your theater login.</p>
+  <label class="f" for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required>
+  <label class="f" for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required>
+  <button class="btn primary" type="submit">Sign in</button>
+  <div class="err" id="lErr"></div>
+  <a id="forgot">Forgot password?</a>
+</form>
+
+<div id="noAccess" class="auth" hidden>
+  <h1>No access yet</h1>
+  <p>You are signed in, but this login is not attached to a theater. Ask the administrator to add you.</p>
+  <button class="btn" id="noAccessOut">Sign out</button>
+</div>
+
+<div class="wrap" id="appView" hidden>
+  <header class="top">
+    <div class="brand"><img id="theaterLogo" class="logo" alt="" width="52" height="52" hidden><h1 id="theaterName">Theater</h1></div>
+    <div class="who"><select id="theaterSel" hidden aria-label="Switch theater"></select><button class="btn ghost" id="outBtn"><span data-ic="sign-out"></span>Sign out</button></div>
+  </header>
+  <nav class="bar" id="secs" aria-label="Sections" hidden>
+    <button data-sec="home"><span data-ic="house"></span>Home</button>
+    <button data-sec="maint"><span data-ic="wrench"></span>Problems</button>
+    <button data-sec="hvac"><span data-ic="fan"></span>Heating &amp; Cooling</button>
+    <button data-sec="reno"><span data-ic="hammer"></span>Renovation</button>
+  </nav>
+  <div id="homeSec" hidden></div>
+  <div id="maintSec">
+    <div class="answer" id="mAnswer"></div>
+    <button class="btn primary go" id="newBtn"><span data-ic="plus-circle"></span>Report a problem</button>
+    <nav class="tabs">
+      <button data-view="open" class="on">Open <b id="cOpen">0</b></button>
+      <button data-view="fixed">Fixed <b id="cFixed">0</b></button>
+    </nav>
+    <section class="filters" id="filters">
+      <input id="q" type="search" placeholder="Search" aria-label="Search">
+      <select id="fPrioF" aria-label="Show"></select>
+      <select id="fSort" aria-label="Sort by"><option value="priority">Most urgent first</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="area">By place</option></select>
+    </section>
+    <main id="list"></main>
+  </div>
+  <div id="hvacSec" hidden></div>
+  <section id="renoSec" hidden></section>
+</div>
+
+<dialog id="ticketDlg"></dialog>
+<dialog id="fixDlg"></dialog>
+<dialog id="pinDlg" class="wide"></dialog>
+<dialog id="renoDlg"></dialog>
+<dialog id="hvacDlg"></dialog>
+<dialog id="estDlg"></dialog>
+<dialog id="adminDlg" class="wide"></dialog>
+<dialog id="pwDlg"></dialog>
+<dialog id="photoDlg"><img id="bigPhoto" alt="Photo"></dialog>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../config.js"></script>
+<script src="icons.js?v=1"></script>
+<script src="renovation.js?v=1"></script>
+<script src="hvac.js?v=1"></script>
+<script>
+'use strict';
+/* ============================== CONFIG ============================== */
+const PRIORITIES = [
+  {id:'urgent', label:'Urgent', color:'#c62828', rank:0},
+  {id:'high',   label:'Soon',   color:'#ef6c00', rank:1},
+  {id:'normal', label:'Normal', color:'#1e88e5', rank:2},
+  {id:'low',    label:'Can wait',    color:'#7a8b99', rank:3}
+];
+const FLOORS = [{id:1,label:'Main floor'},{id:2,label:'Upstairs (projection)'}];
+const DEFAULT_AREAS = ['Lobby','Concessions','Box office','Restrooms','Projection booth','Exterior / alley','Roof','Mechanical / utility','Other'];
+
+/* ============================== HELPERS ============================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16); });
+const now = () => new Date().toISOString();
+const prio = id => PRIORITIES.find(p => p.id === id) || PRIORITIES[2];
+const fmt = iso => new Date(iso).toLocaleString([], {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'});
+function ago(iso){
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return 'just now';
+  const m = s / 60; if (m < 60) return Math.floor(m) + ' min ago';
+  const h = m / 60; if (h < 24) return Math.floor(h) + ' hr ago';
+  const d = Math.floor(h / 24); if (d < 30) return d + (d === 1 ? ' day ago' : ' days ago');
+  return new Date(iso).toLocaleDateString();
+}
+let toastTimer;
+/* undo: optional; shows an Undo button and leaves the message up longer. */
+function toast(msg, undo){
+  const t = $('#toast'), host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  host.append(t);   // so a message sits above an open window
+  t.textContent = msg;
+  if (undo){ const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = async () => { t.classList.remove('on'); try { await undo(); } catch (e) { toast('Could not undo. ' + errMsg(e)); } }; t.append(b); }
+  t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), undo ? 10000 : 3500);
+}
+const userNotes = t => t.notes.filter(n => !n.system);
+const show = (id, on) => { $(id).hidden = !on; };
+function pinSVG(color){
+  return '<svg viewBox="0 0 24 32" width="28" height="37" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="' + color + '" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>';
+}
+function photoToBlob(file, max = 1400, q = 0.8){
+  return (async () => {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', q));
+  })();
+}
+/* Any image -> small square PNG data URL, scaled so all of the artwork sits inside a round bubble. */
+async function logoToDataUrl(file, size = 256){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url;
+    try { await img.decode(); } catch (e) { throw new Error('That file is not a picture this browser can read'); }
+    const w0 = img.naturalWidth || 512, h0 = img.naturalHeight || 512, k = 512 / Math.max(w0, h0);
+    const a = document.createElement('canvas');
+    const w = a.width = Math.max(1, Math.round(w0 * k)), h = a.height = Math.max(1, Math.round(h0 * k));
+    const ax = a.getContext('2d', {willReadFrequently:true});
+    ax.fillStyle = '#fff'; ax.fillRect(0, 0, w, h); ax.drawImage(img, 0, 0, w, h);
+    const px = ax.getImageData(0, 0, w, h).data, ink = i => px[i] < 240 || px[i + 1] < 240 || px[i + 2] < 240;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;                       // trim blank white edges
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink((y * w + x) * 4)){
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) throw new Error('That picture looks blank on a white background');
+    const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2; let r2 = 1;   // farthest artwork from the middle
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (ink((y * w + x) * 4))
+      r2 = Math.max(r2, (x + .5 - cx) ** 2 + (y + .5 - cy) ** 2);
+    const f = size * .46 / Math.sqrt(r2), c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.imageSmoothingQuality = 'high';
+    g.drawImage(a, size / 2 - cx * f, size / 2 - cy * f, w * f, h * f);
+    return c.toDataURL('image/png');
+  } finally { URL.revokeObjectURL(url); }
+}
+const errMsg = e => (e && (e.message || e.error_description)) || String(e);
+
+/* ============================== SUPABASE ============================== */
+const CFG = window.BRT_CONFIG || {};
+let sb = null;
+let me = null;          // {user_id, email, display_name, role, theater_id}
+let theaters = [];      // theaters this user can see
+let cur = null;         // current theater {id, name, areas}
+let tickets = [];
+let view = 'open';
+const F = {q:'', prio:'all', sort:'priority'};
+
+const urlCache = new Map();
+async function signed(bucket, path){
+  const k = bucket + '/' + path, hit = urlCache.get(k);
+  if (hit && hit.exp > Date.now()) return hit.url;
+  const {data, error} = await sb.storage.from(bucket).createSignedUrl(path, 3600);
+  if (error) return '';
+  urlCache.set(k, {url:data.signedUrl, exp:Date.now() + 3300e3});
+  return data.signedUrl;
+}
+
+const fromRow = r => ({id:r.id, theaterId:r.theater_id, title:r.title, description:r.description, priority:r.priority, area:r.area,
+  reportedBy:r.reported_by, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, fixedAt:r.fixed_at,
+  notes:r.notes || [], photos:r.photos || [], pin:r.pin || null, category:r.category || 'general',
+  addedBy:r.created_by_name || '', fixedBy:r.fixed_by_name || '', cause:r.cause || '',
+  fixes:(r.ticket_fixes || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
+  assignedTo:r.assigned_to || null, assignedName:r.assigned_name || '', seenAt:r.seen_at || null, seenBy:r.seen_by_name || '',
+  alert:(r.ticket_alerts || []).slice().sort((a, b) => b.id - a.id)[0] || null});   // set by the database from the login; never sent back
+const toRow = t => ({id:t.id, theater_id:t.theaterId, title:t.title, description:t.description, priority:t.priority, area:t.area,
+  reported_by:t.reportedBy, status:t.status, created_at:t.createdAt, updated_at:t.updatedAt, fixed_at:t.fixedAt,
+  notes:t.notes, photos:t.photos, pin:t.pin, category:t.category});
+
+const isInlinePlan = p => !!p && p.startsWith('<svg');
+
+const api = {
+  async listTickets(){
+    await sb.rpc('refresh_alerts');
+    const {data, error} = await sb.from('tickets').select('*, ticket_alerts(id,to_name,status,created_at), ticket_fixes(id,hours,materials,materials_cost,created_by,created_by_name,created_at)').eq('theater_id', cur.id).order('created_at');
+    if (error) throw error; return data.map(fromRow);
+  },
+  async saveTicket(t){ const {error} = await sb.from('tickets').upsert(toRow(t)); if (error) throw error; },
+  async fix(id, v){ const {error} = await sb.rpc('fix_ticket', {p_ticket:id, p_cause:v.cause, p_hours:v.hours, p_materials:v.materials}); if (error) throw error; },
+  async markSeen(id){ const {error} = await sb.from('tickets').update({seen_at:now()}).eq('id', id); if (error) throw error; },
+  async assign(id, userId){ const {error} = await sb.from('tickets').update({assigned_to:userId}).eq('id', id); if (error) throw error; },
+  async listPeople(){
+    const {data, error} = await sb.rpc('assignable_people', {p_theater:cur.id});
+    if (error) throw error; return data || [];
+  },
+  async deleteTicket(t){
+    const {data, error} = await sb.from('tickets').delete().eq('id', t.id).select('id'); if (error) throw error;
+    if (!data || !data.length) throw new Error('Only an administrator can delete tickets.');
+    if (t.photos.length) await sb.storage.from('photos').remove(t.photos);
+  },
+  async getPlanPath(floor){
+    const {data} = await sb.from('plans').select('path').eq('theater_id', cur.id).eq('floor', floor).maybeSingle();
+    return data ? data.path : null;
+  },
+  async setLogo(theaterId, logo){   // logo: small data URL, or null for none
+    const {data, error} = await sb.from('theaters').update({logo}).eq('id', theaterId).select('id');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('Only an administrator can change the logo.');
+  },
+  async setPlan(theaterId, floor, file){
+    const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const path = theaterId + '/floor' + floor + '-' + Date.now() + '.' + ext;
+    const up = await sb.storage.from('plans').upload(path, file, {contentType:file.type || 'image/png'});
+    if (up.error) throw up.error;
+    const old = await sb.from('plans').select('path').eq('theater_id', theaterId).eq('floor', floor).maybeSingle();
+    const {error} = await sb.from('plans').upsert({theater_id:theaterId, floor, path});
+    if (error) throw error;
+    if (old.data && !isInlinePlan(old.data.path)) await sb.storage.from('plans').remove([old.data.path]);
+  },
+  async clearPlan(theaterId, floor){
+    const old = await sb.from('plans').select('path').eq('theater_id', theaterId).eq('floor', floor).maybeSingle();
+    await sb.from('plans').delete().eq('theater_id', theaterId).eq('floor', floor);
+    if (old.data && !isInlinePlan(old.data.path)) await sb.storage.from('plans').remove([old.data.path]);
+  }
+};
+
+/* Phone alerts are sent by a database trigger (private.notify_ticket), not from this page. */
+
+/* ===================== FLOOR PLANS ===================== */
+function placeholderPlan(floor){
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480"><rect width="1200" height="480" fill="#fff"/>' +
+    '<defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#eee" stroke-width="1"/></pattern></defs>' +
+    '<rect width="1200" height="480" fill="url(#g)"/><rect x="30" y="30" width="1140" height="420" fill="none" stroke="#999" stroke-width="5" stroke-dasharray="14 10"/>' +
+    '<text x="600" y="250" text-anchor="middle" font-size="26" fill="#999" font-family="sans-serif">No blueprint uploaded for floor ' + floor + '</text>' +
+    '<text x="600" y="472" text-anchor="middle" font-size="16" fill="#b33" font-family="sans-serif">PLACEHOLDER — the administrator can upload the real plan</text></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+/* A plan row holds either a storage path (uploaded in Admin) or the SVG drawing itself. */
+async function getPlanSrc(floor){
+  const p = await api.getPlanPath(floor);
+  if (isInlinePlan(p)) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(p);
+  return (p && await signed('plans', p)) || placeholderPlan(floor);
+}
+
+/* ============================== AUTH FLOW ============================== */
+function screen(name){
+  ['#setup','#loginView','#noAccess','#appView'].forEach(s => show(s, s === name));
+}
+
+async function boot(){
+  if (!CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY || !window.supabase){ screen('#setup'); return; }
+  sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') askNewPassword(); });
+  const {data} = await sb.auth.getSession();
+  if (data.session) await enter(); else screen('#loginView');
+}
+
+async function enter(){
+  const {data:u} = await sb.auth.getUser();
+  if (!u.user){ screen('#loginView'); return; }
+  const {data:p} = await sb.from('profiles').select('*').eq('user_id', u.user.id).maybeSingle();
+  if (!p){ screen('#noAccess'); return; }
+  me = p;
+  await loadTheaters();
+  if (!theaters.length){ screen('#noAccess'); return; }
+  const saved = (() => { try { return localStorage.getItem('brt-theater'); } catch (e) { return null; } })();
+  cur = theaters.find(t => t.id === saved) || theaters[0];
+  screen('#appView');
+  await showSection(location.hash === '#hvac' && canHvac() ? 'hvac' : 'home');
+}
+
+async function loadTheaters(){
+  const {data, error} = await sb.from('theaters').select('*').order('name');
+  if (error) throw error;
+  theaters = data;
+  if (cur) cur = theaters.find(t => t.id === cur.id) || theaters[0];
+}
+
+/* Renovation and Heating & Cooling are switched on per login in the Admin panel; the database refuses everyone else. */
+let sec = 'maint';
+const canReno = () => me.role === 'admin' || me.see_reno === true;
+const canHvac = () => me.role === 'admin' || me.see_hvac === true;
+const inSec = t => t.category === (sec === 'hvac' ? 'hvac' : 'general');
+const LOADING = '<div class="empty">Loading…</div>';
+async function showSection(name){
+  const more = canReno() || canHvac();   // someone with one job goes straight to it, without tabs
+  sec = !more ? 'maint' : (name === 'reno' && !canReno()) || (name === 'hvac' && !canHvac()) ? 'home' : name;
+  document.body.classList.toggle('hasbar', more);
+  show('#secs', more); show('#secs [data-sec=reno]', canReno()); show('#secs [data-sec=hvac]', canHvac());
+  view = 'open';
+  document.querySelectorAll('#secs button').forEach(b => { const on = b.dataset.sec === sec; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  ['home', 'maint', 'reno', 'hvac'].forEach(k => show('#' + k + 'Sec', sec === k));
+  show('#newBtn', me.role !== 'owner');
+  renderHeader(); window.scrollTo(0, 0);
+  await reload(true);
+}
+async function reload(first){
+  if (sec === 'reno'){ if (first) $('#renoSec').innerHTML = LOADING; await rRefresh(); }
+  else if (sec === 'hvac'){ if (first) $('#hvacSec').innerHTML = LOADING; await hRefresh(); }
+  else if (sec === 'home'){ if (first) $('#homeSec').innerHTML = LOADING; await homeRefresh(); }
+  else { if (first){ $('#mAnswer').innerHTML = ''; $('#list').innerHTML = LOADING; } await loadAll(); }
+}
+/* ---- Home: one plain answer, one big button, then a labeled tile per section with its latest status ---- */
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+function problemAnswer(){
+  const open = tickets.filter(t => t.category === 'general' && t.status === 'open'), n = open.length, u = open.filter(t => t.priority === 'urgent').length;
+  if (!n) return {big:'Nothing needs fixing right now.', small:'', short:'Nothing open', ok:true};
+  return {big:n === 1 ? '1 problem is open.' : n + ' problems are open.', small:!u ? '' : u === n ? (n === 1 ? 'It’s urgent.' : 'All of them are urgent.') : u === 1 ? '1 is urgent.' : u + ' are urgent.', short:n + ' open' + (u ? ', ' + u + ' urgent' : ''), ok:!u, icon:u ? null : 'wrench*'};
+}
+const answerBox = a => '<div class="ansin' + (a.icon ? ' calm' : a.ok ? '' : ' warn') + '">' + ic(a.icon || (a.ok ? 'check-circle*' : 'warning-circle*')) + '<div><h2>' + esc(a.big) + '</h2>' + (a.small ? '<p>' + esc(a.small) + '</p>' : '') + '</div></div>';
+async function homeRefresh(){
+  const box = $('#homeSec'), bad = {};
+  await Promise.all([api.listTickets().then(t => { tickets = t; }).catch(() => { bad.t = 1; }), canHvac() && hLoad(true).catch(() => { bad.h = 1; }), canReno() && rLoad().catch(() => { bad.r = 1; })]);
+  if (sec !== 'home') return;
+  const p = bad.t ? {big:'The problem list didn’t load.', small:'Check the internet connection, then open this page again.', short:'Didn’t load', ok:false} : problemAnswer();
+  const h = canHvac() && !bad.h && H.units.length ? hAnswer() : null, jobs = tickets.filter(t => t.category === 'hvac' && t.status === 'open').length, r = canReno() && !bad.r ? rAnswer() : null;
+  const a = !h || !p.ok ? {...p, small:[p.small, h && h.big].filter(Boolean).join(' ')} : h.ok ? {...p, small:[p.small, h.big].filter(Boolean).join(' ')} : {big:h.big, small:p.big, ok:false};
+  const tile = (to, icon, name, line, warn) => '<button class="tile" data-go="' + to + '">' + ic(icon + '*') + '<span class="tt"><b>' + name + '</b><span' + (warn ? ' class="badtxt"' : '') + '>' + esc(line) + '</span></span></button>';
+  box.innerHTML = '<div class="answer">' + answerBox(a) + '</div>' +
+    (me.role === 'owner' ? '' : '<button class="btn primary go" id="hNew">' + ic('plus-circle') + 'Report a problem</button>') +
+    '<div class="tiles">' + tile('maint', 'wrench', 'Problems', p.short, !p.ok) +
+    (canHvac() ? tile('hvac', 'fan', 'Heating &amp; Cooling', bad.h ? 'Didn’t load' : [h && h.short, jobs ? plural(jobs, 'job') + ' waiting' : ''].filter(Boolean).join('. ') || 'No units yet', bad.h || (h && !h.ok)) : '') +
+    (canReno() ? tile('reno', 'hammer', 'Renovation', r ? r.short : 'Didn’t load', !r) : '') +
+    (me.role === 'admin' ? tile('admin', 'gear-six', 'Logins &amp; settings', 'People, theaters, floor plans') : '') + '</div>';
+  if ($('#hNew')) $('#hNew').onclick = () => openTicket(null);
+  box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => b.dataset.go === 'admin' ? openAdmin() : showSection(b.dataset.go));
+}
+
+function renderHeader(){
+  const logo = $('#theaterLogo');
+  logo.hidden = !cur.logo;
+  if (cur.logo) logo.src = cur.logo; else logo.removeAttribute('src');
+  $('#theaterName').textContent = cur.name;
+  document.title = cur.name + ({reno:' — Renovation', hvac:' — Heating & Cooling', maint:' — Problems'}[sec] || '');
+  const sel = $('#theaterSel');
+  sel.hidden = !(me.role === 'admin' && theaters.length > 1); $('#theaterName').hidden = !sel.hidden;
+  sel.innerHTML = theaters.map(t => '<option value="' + t.id + '"' + (t.id === cur.id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
+}
+
+$('#loginView').onsubmit = async e => {
+  e.preventDefault(); $('#lErr').textContent = '';
+  const {error} = await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(), password:$('#lPass').value});
+  if (error){ $('#lErr').textContent = 'Sign-in failed: ' + error.message; return; }
+  $('#lPass').value = '';
+  try { await enter(); } catch (err) { $('#lErr').textContent = errMsg(err); screen('#loginView'); }
+};
+$('#forgot').onclick = async () => {
+  const email = $('#lEmail').value.trim();
+  if (!email){ $('#lErr').textContent = 'Type your email above first.'; return; }
+  const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.href.split('#')[0]});
+  $('#lErr').textContent = error ? error.message : 'If that email has a login, a reset link is on its way.';
+};
+async function signOut(){ await sb.auth.signOut(); me = null; cur = null; tickets = []; urlCache.clear();
+  Object.assign(R, {projects:[], id:null, items:[], log:[], costs:[], docs:[], tab:'items'}); $('#renoSec').innerHTML = ''; $('#renoDlg').innerHTML = ''; Object.assign(H, {units:[], log:[], todos:[], stock:[], key:null}); H.pics.forEach(u => URL.revokeObjectURL(u)); H.pics.clear(); $('#hvacSec').innerHTML = ''; $('#hvacDlg').innerHTML = '';
+  screen('#loginView'); }
+$('#outBtn').onclick = signOut; $('#noAccessOut').onclick = signOut;
+
+function askNewPassword(){
+  const d = $('#pwDlg');
+  d.innerHTML = '<div class="dlgform"><div class="dhead"><h2>Set a new password</h2></div>' +
+    '<label class="f" for="np">New password (8+ characters)</label><input id="np" type="password" autocomplete="new-password">' +
+    '<div class="err" id="npErr"></div><div class="foot"><span class="grow"></span><button class="btn primary" id="npOk">Save password</button></div></div>';
+  $('#npOk', d).onclick = async () => {
+    const v = $('#np', d).value;
+    if (v.length < 8){ $('#npErr', d).textContent = 'Use at least 8 characters.'; return; }
+    const {error} = await sb.auth.updateUser({password:v});
+    if (error){ $('#npErr', d).textContent = error.message; return; }
+    d.close(); toast('Password updated'); history.replaceState(null, '', location.pathname); enter();
+  };
+  d.showModal();
+}
+
+/* ============================== TICKET LIST ============================== */
+async function loadAll(){
+  try { tickets = await api.listTickets(); }
+  catch (e){ if (sec === 'hvac') toast('Could not load tickets: ' + errMsg(e)); else $('#list').innerHTML = '<div class="empty">Could not load tickets: ' + esc(errMsg(e)) + '</div>'; return; }
+  if (sec === 'hvac') hRender(); else if (sec === 'maint') render(); else if (sec === 'home') await homeRefresh();
+}
+
+function visible(){
+  const want = view === 'open' ? 'open' : 'fixed';
+  let list = tickets.filter(t => t.status === want && inSec(t));
+  if (F.prio !== 'all') list = list.filter(t => t.priority === F.prio);
+  if (F.q){
+    const q = F.q.toLowerCase();
+    list = list.filter(t => [t.title, t.description, t.area, t.reportedBy, t.addedBy, t.fixedBy, t.cause].concat(t.fixes.flatMap(f => f.materials.map(m => m.name))).concat(t.notes.map(n => n.text)).join(' ').toLowerCase().includes(q));
+  }
+  const byDate = (a, b) => new Date(a.createdAt) - new Date(b.createdAt);
+  if (view === 'fixed') list.sort((a, b) => new Date(b.fixedAt) - new Date(a.fixedAt));
+  else if (F.sort === 'priority') list.sort((a, b) => prio(a.priority).rank - prio(b.priority).rank || byDate(a, b));
+  else if (F.sort === 'newest') list.sort((a, b) => byDate(b, a));
+  else if (F.sort === 'oldest') list.sort(byDate);
+  else list.sort((a, b) => a.area.localeCompare(b.area) || byDate(a, b));
+  return list;
+}
+
+/* These only hide controls; the database enforces the same limits (private.stamp_ticket). */
+const canAssign = () => me.role === 'admin' || me.role === 'general_manager';
+const canFix = () => canAssign() || me.role === 'manager';
+const canSee = t => me.role !== 'owner' && !t.seenAt && t.status === 'open' && (me.role === 'admin' || t.assignedTo === me.user_id);
+/* "Sent" means the push service accepted the alert; only the Seen button proves a person looked. */
+function statusLine(t, full){
+  const out = [], a = t.alert, who = esc(t.assignedName);
+  if (t.status === 'open') out.push(t.seenAt ? '<span class="good">' + ic('check-circle') + 'Seen by ' + esc(t.seenBy) + (full ? ', ' + fmt(t.seenAt) : '') + '</span>' : '<span>' + ic('eye') + (who ? 'Waiting for ' + who + ' to see it' : 'Not seen yet') + '</span>');
+  if (a && a.status === 'failed') out.push('<span class="bad">' + ic('warning') + 'The phone alert didn’t go through</span>');
+  else if (full && a) out.push('<span>' + ic('bell') + (a.status === 'sent' ? 'Phone alert sent to ' + esc(a.to_name || '') + ', ' + fmt(a.created_at) : 'Sending a phone alert to ' + esc(a.to_name || '')) + '</span>');
+  return out.length ? '<div class="stat">' + out.join('') + '</div>' : '';
+}
+
+/* ---- repair details: cause is for everyone; hours and materials reach only admins and whoever logged them ---- */
+const hrs = n => (+n).toLocaleString('en-US', {maximumFractionDigits:2}) + (+n === 1 ? ' hour' : ' hours');
+const curFix = t => t.fixes.filter(f => t.fixedAt && new Date(f.created_at) >= new Date(t.fixedAt)).pop() || null;
+const canEditFix = t => t.status === 'fixed' && canFix() && (me.role === 'admin' || (curFix(t) || {}).created_by === me.user_id);
+const fixTotals = list => { const f = list.flatMap(t => t.fixes); return {hours:sum(f, x => x.hours), cost:sum(f, x => x.materials_cost), n:f.length}; };
+const repairLine = t => { const x = fixTotals([t]); return view === 'fixed' && x.n ? '<div class="stat"><span>' + ic('wrench') + hrs(x.hours) + '</span><span>Materials ' + money(x.cost) + '</span></div>' : ''; };
+function repairBox(t){
+  const rows = t.fixes.map(f => '<div class="rfix">' + (t.fixes.length > 1 ? '<div class="nm">' + fmt(f.created_at) + (f.created_by_name ? ' · ' + esc(f.created_by_name) : '') + '</div>' : '') +
+    (f.hours != null ? '<div><span>Labor</span><b>' + hrs(f.hours) + '</b></div>' : '') +
+    (f.materials || []).map(m => '<div><span>' + esc(m.name || 'Materials') + '</span><b>' + (m.cost == null ? 'No cost entered' : money(m.cost)) + '</b></div>').join('') +
+    ((f.materials || []).length > 1 ? '<div class="tt"><span>Materials total</span><b>' + money(f.materials_cost) + '</b></div>' : '') + '</div>').join('');
+  if (!rows && !t.cause && !canEditFix(t)) return '';
+  return '<div class="repair"><h3>Repair details</h3>' + (t.cause ? '<p><b>Cause:</b> <span class="nt">' + esc(t.cause) + '</span></p>' : '') + rows +
+    (!t.cause && !rows ? '<p class="hint">Nothing recorded yet.</p>' : '') +
+    (canEditFix(t) ? '<button class="btn small" id="editFix">' + (rows || t.cause ? 'Edit repair details' : 'Add repair details') + '</button>' : '') + '</div>';
+}
+/* Pop-up shown on "Mark fixed", and again to edit. Resolves true once saved. */
+function fixForm(t){
+  return new Promise(resolve => {
+    const dlg = $('#fixDlg'), editing = t.status === 'fixed', f = editing ? curFix(t) : null;
+    const row = m => '<div class="mrow"><input class="mN" aria-label="Material" placeholder="e.g. Fill valve" value="' + esc(m.name || '') + '"><input class="mC" aria-label="Cost" inputmode="decimal" placeholder="Cost $" value="' + (m.cost == null ? '' : m.cost) + '"><button type="button" class="x" data-rmrow aria-label="Remove material">✕</button></div>';
+    dlg.innerHTML = '<div class="dlgform"><div class="dhead"><h2>' + (editing ? 'Repair details' : 'What did it take?') + '</h2><button class="x" data-close aria-label="Close">✕</button></div><p class="hint">' + esc(t.title) + '</p>' +
+      '<label class="f" for="xCause">What was the cause?</label><textarea id="xCause" rows="3" placeholder="What was wrong and how you fixed it"></textarea>' +
+      '<label class="f" for="xHours">Labor (hours)</label><input id="xHours" inputmode="decimal" placeholder="e.g. 1.5" style="max-width:160px" value="' + (f && f.hours != null ? +f.hours : '') + '">' +
+      '<label class="f">Materials purchased</label><div id="xMats">' + ((f && f.materials.length) ? f.materials : [{}]).map(row).join('') + '</div>' +
+      '<button type="button" class="btn small" id="xAdd">+ Add another</button><p class="hint" id="xTot"></p>' +
+      '<p class="hint">You can leave any of this blank.</p><div class="err" id="xErr" role="alert"></div>' +
+      '<button class="btn primary go" id="xSave">' + (editing ? 'Save' : ic('check-circle') + 'Mark fixed') + '</button></div>';
+    $('#xCause', dlg).value = editing ? t.cause : '';
+    const box = $('#xMats', dlg);
+    const total = () => { const v = [...box.querySelectorAll('.mC')].map(i => +i.value.replace(/[$,\s]/g, '')).filter(n => n > 0); $('#xTot', dlg).textContent = v.length ? 'Materials total: ' + money(v.reduce((a, b) => a + b, 0)) : ''; };
+    total(); box.oninput = total;
+    box.onclick = e => { if (e.target.dataset.rmrow === undefined) return; e.target.closest('.mrow').remove(); if (!box.children.length) box.insertAdjacentHTML('beforeend', row({})); total(); };
+    $('#xAdd', dlg).onclick = () => { box.insertAdjacentHTML('beforeend', row({})); box.lastElementChild.querySelector('.mN').focus(); };
+    let saved = false;
+    $('#xSave', dlg).onclick = async e => {
+      const b = e.currentTarget; $('#xErr', dlg).textContent = '';
+      try {
+        const hours = $('#xHours', dlg).value.trim();
+        if (hours && !/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(hours)) throw new Error('Type the hours as a number, like 1.5');
+        const materials = [...box.querySelectorAll('.mrow')].map(r => ({name:$('.mN', r).value.trim(), cost:parseMoney($('.mC', r).value, true)})).filter(m => m.name || m.cost != null);
+        if (materials.some(m => m.cost < 0)) throw new Error('Costs can’t be negative');
+        b.disabled = true;
+        await api.fix(t.id, {cause:$('#xCause', dlg).value.trim(), hours:hours ? +hours : null, materials});
+        saved = true; dlg.close();
+      } catch (err) { $('#xErr', dlg).textContent = errMsg(err); b.disabled = false; }
+    };
+    dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    dlg.addEventListener('close', () => resolve(saved), {once:true});
+    dlg.showModal();
+  });
+}
+/* Mark fixed, with Undo. Undo also clears the hours and costs just typed, so they aren't counted twice later. */
+async function doFix(t, after){
+  if (!await fixForm(t)) return false;
+  await loadAll(); if (after) after();
+  toast('Marked fixed.', async () => {
+    const f = tickets.find(x => x.id === t.id); if (!f) return;
+    if (f.fixes.length) await api.fix(f.id, {cause:'', hours:null, materials:[]});
+    f.cause = ''; await setStatus(f, 'open', 'Undone, back on the open list'); await loadAll(); toast('Back on the open list');
+  });
+  return true;
+}
+const reopenNote = t => 'Restored to open list' + (t.cause ? ' (earlier cause: ' + t.cause + ')' : '');
+
+const badge = t => t.status === 'open' && (t.priority === 'urgent' || t.priority === 'high') ? '<span class="badge" style="background:' + (t.priority === 'urgent' ? '#b3261e' : '#96400a') + '">' + prio(t.priority).label + '</span>' : '';
+function card(t){
+  const bits = [esc(t.area), t.status === 'open' ? 'reported ' + ago(t.createdAt) : 'fixed ' + ago(t.fixedAt) + (t.fixedBy ? ' by ' + esc(t.fixedBy) : '')];
+  if (t.photos.length) bits.push(plural(t.photos.length, 'photo'));
+  return '<article class="card" data-id="' + t.id + '"><button class="open"><span class="row1"><span class="ttl">' + esc(t.title) + '</span>' + badge(t) + '</span><span class="meta">' + bits.join(' · ') + '</span></button>' +
+    (t.cause && t.status === 'fixed' ? '<p class="desc"><b>Cause:</b> ' + esc(t.cause) + '</p>' : '') + statusLine(t) + repairLine(t) +
+    (t.status === 'open' && canFix() ? '<div class="actions"><button class="btn" data-act="fix">' + ic('check-circle') + 'Mark fixed</button>' + (canSee(t) ? '<button class="btn" data-act="seen">' + ic('eye') + 'I’ve seen it</button>' : '') + '</div>' : '') + '</article>';
+}
+function render(){
+  $('#cOpen').textContent = tickets.filter(t => t.status === 'open' && inSec(t)).length;
+  $('#cFixed').textContent = tickets.filter(t => t.status === 'fixed' && inSec(t)).length;
+  document.querySelectorAll('#maintSec .tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  $('#fSort').hidden = view === 'fixed';
+  $('#mAnswer').innerHTML = answerBox(problemAnswer());
+  show('#filters', !!F.q || F.prio !== 'all' || tickets.filter(t => inSec(t) && t.status === view).length > 5);
+  const list = visible();
+  const tot = fixTotals(list);
+  $('#list').innerHTML = list.length ? (view === 'fixed' && tot.n ? '<p class="arcsum">Logged on ' + (F.q || F.prio !== 'all' ? 'these' : 'all fixed') + ' problems: <b>' + hrs(tot.hours) + '</b> of labor and <b>' + money(tot.cost) + '</b> in materials</p>' : '') + list.map(card).join('') :
+    '<div class="empty">' + (!tickets.some(inSec) ? 'No problems reported yet.' :
+      (F.q || F.prio !== 'all' ? 'Nothing matches. Try clearing the search.' : view === 'open' ? 'All clear.' : 'Nothing fixed yet.')) + '</div>';
+}
+
+async function setStatus(t, status, noteText){
+  t.status = status; t.updatedAt = now();
+  t.fixedAt = status === 'fixed' ? now() : null;
+  t.notes.push({id:uid(), text:noteText, author:me.display_name || '', at:now(), system:true});
+  await api.saveTicket(t);
+}
+
+/* ============================== PIN PICKER ============================== */
+function pickPin(current, color){
+  return new Promise(resolve => {
+    const dlg = $('#pinDlg');
+    let floor = current ? current.floor : 1;
+    let pin = current ? {floor:current.floor, x:current.x, y:current.y} : null;
+    let result;   // undefined = cancelled, null = no pin, object = pin
+    dlg.innerHTML = '<div class="dlgform">' +
+      '<div class="dhead"><h2>Pick the spot</h2><button class="x" data-close>✕</button></div>' +
+      '<div class="pinbar"><label>Floor <select id="pFloor">' + FLOORS.map(f => '<option value="' + f.id + '"' + (f.id === floor ? ' selected' : '') + '>' + f.label + '</option>').join('') + '</select></label></div>' +
+      '<p class="hint">Tap the plan where the problem is. Drag the pin to move it.</p>' +
+      '<div class="stage" id="stage"><img id="pImg" alt="Floor plan"><div class="pin" id="pPin" hidden>' + pinSVG(color) + '</div></div>' +
+      '<div class="foot"><button class="btn ghost" id="pClear">Remove pin</button><span class="grow"></span>' +
+      '<button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="pOk">Use this location</button></div></div>';
+    const stage = $('#stage', dlg), img = $('#pImg', dlg), pel = $('#pPin', dlg);
+    const showPin = () => {
+      const on = pin && pin.floor === floor;
+      pel.hidden = !on;
+      if (on){ pel.style.left = (pin.x * 100) + '%'; pel.style.top = (pin.y * 100) + '%'; }
+    };
+    const loadImg = async () => { img.src = await getPlanSrc(floor); showPin(); };
+    const setFromEvent = e => {
+      const r = stage.getBoundingClientRect();
+      pin = {floor, x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))};
+      showPin();
+    };
+    let dragging = false;
+    stage.addEventListener('pointerdown', e => { dragging = true; stage.setPointerCapture(e.pointerId); setFromEvent(e); });
+    stage.addEventListener('pointermove', e => { if (dragging) setFromEvent(e); });
+    stage.addEventListener('pointerup', () => { dragging = false; });
+    stage.addEventListener('pointercancel', () => { dragging = false; });
+    $('#pFloor', dlg).onchange = e => { floor = +e.target.value; loadImg(); };
+    $('#pClear', dlg).onclick = () => { pin = null; showPin(); };
+    $('#pOk', dlg).onclick = () => { result = pin; dlg.close(); };
+    dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    dlg.addEventListener('close', () => resolve(result), {once:true});
+    dlg.showModal();
+    loadImg();
+  });
+}
+
+/* ============================== TICKET DIALOG ============================== */
+/* After sending: say plainly that it worked and who will see it. */
+function sentDlg(id){
+  const dlg = $('#ticketDlg'), t = () => tickets.find(x => x.id === id);
+  const line = () => { const x = t(), a = x && x.alert, who = x && x.assignedName; return !who ? 'It’s on the list.' : a && a.status === 'sent' ? who + '’s phone just got an alert.' : a && a.status === 'failed' ? 'It’s on ' + who + '’s list, but the phone alert didn’t go through. Call if it’s urgent.' : 'It’s on ' + who + '’s list.'; };
+  dlg.innerHTML = '<div class="dlgform sent">' + ic('check-circle*') + '<h2>Got it. Your report is in.</h2><p id="sLine">' + esc(line()) + '</p><button class="btn primary go" data-close>Done</button><button class="btn wide" id="sView">See the report</button></div>';
+  $('[data-close]', dlg).onclick = () => dlg.close();
+  $('#sView', dlg).onclick = () => { dlg.close(); openTicket(id); };
+  dlg.showModal();
+  setTimeout(async () => { await loadAll(); const e = $('#sLine'); if (e && t()) e.textContent = line(); }, 4000);
+}
+/* One report, to read. Changing it is a separate step. */
+async function openTicket(id){
+  if (!id) return editTicket(null);
+  const t = tickets.find(x => x.id === id); if (!t) return;
+  const dlg = $('#ticketDlg'), g = s => $(s, dlg), ro = me.role === 'owner', open = t.status === 'open', again = async () => { await loadAll(); if (dlg.open) dlg.close(); await openTicket(id); };
+  const [urls, plan] = await Promise.all([Promise.all(t.photos.map(p => signed('photos', p))), t.pin ? getPlanSrc(t.pin.floor) : null]);
+  const by = t.reportedBy || t.addedBy, notes = t.notes.map(n => '<li' + (n.system ? ' class="sys"' : '') + '><div class="nt">' + esc(n.text) + '</div><div class="nm">' + (n.author ? esc(n.author) + ', ' : '') + fmt(n.at) + '</div></li>').join('');
+  dlg.innerHTML = '<div class="dlgform"><div class="dhead"><h2>' + esc(t.title) + '</h2><button class="x" data-close aria-label="Close">✕</button></div>' +
+    '<p class="lead">' + badge(t) + esc(t.area) + '<br>' + (by ? 'Reported by ' + esc(by) + ', ' : 'Reported ') + fmt(t.createdAt) + '</p>' +
+    (open ? statusLine(t, true) : answerBox({big:'Fixed' + (t.fixedBy ? ' by ' + t.fixedBy : ''), small:fmt(t.fixedAt), ok:true})) +
+    (t.description ? '<p class="nt body">' + esc(t.description) + '</p>' : '') +
+    (urls.length ? '<div class="photos">' + urls.map((u, i) => '<div class="ph"><img data-big src="' + esc(u) + '" alt="Photo ' + (i + 1) + '"></div>').join('') + '</div>' : '') +
+    (plan ? '<div class="pinprev still"><img src="' + esc(plan) + '" alt="Floor plan with the spot marked"><div class="pin" style="left:' + t.pin.x * 100 + '%;top:' + t.pin.y * 100 + '%">' + pinSVG('#b3261e') + '</div></div>' : '') +
+    (open && (canFix() || canSee(t)) ? '<div class="acts">' + (canFix() ? '<button class="btn primary go" id="vFix">' + ic('check-circle') + 'Mark fixed</button>' : '') + (canSee(t) ? '<button class="btn wide" id="vSeen">' + ic('eye') + 'I’ve seen it</button>' : '') + '</div>' : '') +
+    repairBox(t) + '<h3>Notes</h3>' + (notes ? '<ul class="notes">' + notes + '</ul>' : '<p class="hint">No notes yet.</p>') +
+    (ro ? '' : '<label class="f" for="vNote">Add a note</label><textarea id="vNote" rows="2"></textarea><button class="btn wide" id="vAdd">' + ic('note-pencil') + 'Save note</button>' +
+      '<div class="foot"><button class="btn" id="vEdit">' + ic('pencil-simple') + 'Change report</button>' + (!open && canFix() ? '<button class="btn" id="vBack">' + ic('arrow-counter-clockwise') + 'Reopen</button>' : '') + (!open && me.role === 'admin' ? '<button class="btn danger" id="vDel">' + ic('trash') + 'Delete</button>' : '') + '</div>') + '</div>';
+  const on = (s, fn) => { const e = g(s); if (e) e.onclick = async () => { e.disabled = true; try { await fn(); } catch (err) { toast('That didn’t work. ' + errMsg(err)); } e.disabled = false; }; };
+  dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+  dlg.querySelectorAll('[data-big]').forEach(m => m.onclick = () => { $('#bigPhoto').src = m.src; $('#photoDlg').showModal(); });
+  on('#vFix', async () => { if (await doFix(t, () => dlg.close())) return; });
+  on('#vSeen', async () => { await api.markSeen(id); await again(); toast('Marked as seen'); });
+  on('#vAdd', async () => { const v = g('#vNote').value.trim(); if (!v){ g('#vNote').focus(); return; } const x = structuredClone(t); x.notes.push({id:uid(), text:v, author:me.display_name || me.email || '', at:now()}); x.updatedAt = now(); await api.saveTicket(x); await again(); toast('Note saved'); });
+  on('#vEdit', async () => { dlg.close(); await editTicket(id); });
+  on('#vBack', async () => { await setStatus(t, 'open', reopenNote(t)); await again(); toast('Back on the open list'); });
+  on('#vDel', async () => { if (!confirm('Permanently delete this report, its photos and its repair costs? This cannot be undone.')) return; await api.deleteTicket(t); await loadAll(); dlg.close(); toast('Deleted'); });
+  on('#editFix', async () => { if (await fixForm(t)){ await again(); toast('Repair details saved'); } });
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+}
+async function editTicket(id){
+  const orig = id ? tickets.find(t => t.id === id) : null;
+  const isNew = !orig;
+  const areas = (cur.areas && cur.areas.length) ? cur.areas : DEFAULT_AREAS;
+  const d = orig ? structuredClone(orig) : {
+    id: uid(), theaterId: cur.id, title:'', description:'', priority:'normal', area:sec === 'hvac' && areas.includes('Roof') ? 'Roof' : areas[0], category:sec === 'hvac' ? 'hvac' : 'general', reportedBy:me.display_name || '',
+    status:'open', createdAt:now(), updatedAt:now(), fixedAt:null, notes:[], photos:[], pin:null, cause:'', fixes:[]
+  };
+  if (!areas.includes(d.area)) areas.push(d.area);
+  const added = new Set(), removed = new Set();
+  const dlg = $('#ticketDlg');
+  const chips = (sel, list) => '<div class="chips" data-for="' + sel + '" role="group">' + list.map(([v, n]) => '<button type="button" data-v="' + esc(v) + '">' + esc(n) + '</button>').join('') + '</div>';
+  dlg.innerHTML = '<div class="dlgform">' +
+    '<div class="dhead"><h2>' + (isNew ? (d.category === 'hvac' ? 'Add a heating or cooling job' : 'Report a problem') : 'Change this report') + '</h2><button class="x" data-close aria-label="Close">✕</button></div>' +
+    '<label class="f" for="fTitle">' + (d.category === 'hvac' ? 'What needs doing?' : 'What’s wrong?') + '</label><input id="fTitle" maxlength="140">' +
+    '<div class="f">Where is it?</div>' + chips('fArea', areas.map(a => [a, a])) + '<select id="fArea" hidden>' + areas.map(a => '<option>' + esc(a) + '</option>').join('') + '</select>' +
+    '<div class="f">How soon does it need fixing?</div>' + chips('fPrio', [['low', 'Can wait'], ['normal', 'Normal'], ['high', 'Soon'], ['urgent', 'Urgent']]) + '<select id="fPrio" hidden>' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('') + '</select>' +
+    '<div class="f">Photos</div><div class="photos" id="photoGrid"></div><label class="btn wide">' + ic('camera') + 'Add a photo<input type="file" id="fPhotos" accept="image/*" multiple hidden></label>' +
+    '<label class="f" for="fDesc">Anything else to know? (optional)</label><textarea id="fDesc" rows="3"></textarea>' +
+    '<details class="more"' + (d.pin ? ' open' : '') + '><summary>' + ic('caret-right') + 'Floor plan and other details</summary><div class="f">Mark the spot on the floor plan</div><div class="pinbox" id="pinBox"></div>' +
+    '<label class="f" for="fBy">Reported by</label><input id="fBy">' +
+    (!isNew && canAssign() ? '<label class="f" for="fAssign">Who’s fixing it?</label><select id="fAssign"><option value="' + esc(d.assignedTo || '') + '">' + esc(d.assignedName || 'Nobody') + '</option></select>' : '') +
+    (me.role === 'admin' ? '<label class="f" for="fCat">Keep it under</label><select id="fCat"><option value="general">Problems</option><option value="hvac"' + (d.category === 'hvac' ? ' selected' : '') + '>Heating &amp; Cooling</option></select>' : '') + '</details>' +
+    '<div class="err" id="fErr" role="alert"></div><button class="btn primary go" id="saveBtn">' + (isNew ? ic('paper-plane-tilt') + (d.category === 'hvac' ? 'Add job' : 'Send report') : 'Save') + '</button></div>';
+
+  const g = s => $(s, dlg);
+  g('#fTitle').value = d.title; g('#fDesc').value = d.description; g('#fPrio').value = d.priority; g('#fArea').value = d.area; g('#fBy').value = d.reportedBy;
+
+  dlg.querySelectorAll('.chips').forEach(box => {
+    const sel = g('#' + box.dataset.for), must = isNew && sel.id === 'fArea' && d.category !== 'hvac';   // a place is never guessed for you
+    const draw = () => box.querySelectorAll('button').forEach(b => { const on = b.dataset.v === sel.value && !(must && !sel.dataset.set); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    box.onclick = e => { const b = e.target.closest('button'); if (!b) return; sel.value = b.dataset.v; sel.dataset.set = 1; draw(); sel.dispatchEvent(new Event('change')); };
+    if (!must) sel.dataset.set = 1;
+    draw();
+  });
+  const collect = () => {
+    d.title = g('#fTitle').value.trim(); d.description = g('#fDesc').value.trim();
+    d.priority = g('#fPrio').value; d.area = g('#fArea').value; d.reportedBy = g('#fBy').value.trim();
+    if (g('#fCat')) d.category = g('#fCat').value;
+  };
+  const needTitle = () => { const e = !g('#fTitle').value.trim() ? ['Say what it is first.', '#fTitle'] : !g('#fArea').dataset.set ? ['Pick where it is.', '.chips button'] : null; g('#fErr').textContent = e ? e[0] : ''; if (e) g(e[1]).focus(); return !e; };
+
+  const refreshPhotos = async () => {
+    const urls = await Promise.all(d.photos.map(p => signed('photos', p)));
+    g('#photoGrid').innerHTML = d.photos.map((p, i) => '<div class="ph"><img src="' + urls[i] + '" data-i="' + i + '" alt="Photo ' + (i + 1) + '"><button data-rm="' + i + '" title="Remove">✕</button></div>').join('') ;
+  };
+  const refreshNotes = () => {
+    const ul = g('#noteList'); if (!ul) return;
+    ul.innerHTML = d.notes.length ? d.notes.map(n => '<li class="' + (n.system ? 'sys' : '') + '"><div class="nt">' + esc(n.text) + '</div><div class="nm">' + esc(n.author || '') + (n.author ? ' · ' : '') + fmt(n.at) + '</div></li>').join('') : '<li class="sys">No notes yet.</li>';
+  };
+  const refreshPin = async () => {
+    const box = g('#pinBox');
+    if (!d.pin){ box.innerHTML = '<button class="btn small" id="pinBtn">' + ic('map-pin') + 'Pick the spot</button>'; }
+    else {
+      const src = await getPlanSrc(d.pin.floor);
+      box.innerHTML = '<div class="pinprev" id="pinPrev" title="Tap to adjust"><img src="' + src + '" alt="Pin location"><div class="pin" style="left:' + (d.pin.x * 100) + '%;top:' + (d.pin.y * 100) + '%">' + pinSVG(prio(g('#fPrio').value).color) + '</div></div>' +
+        '<div><div>Floor ' + d.pin.floor + '</div><button class="btn small" id="pinBtn">Move pin</button> <button class="btn small ghost" id="pinRm">Remove</button></div>';
+    }
+    const open = async () => {
+      const r = await pickPin(d.pin, prio(g('#fPrio').value).color);
+      if (r !== undefined){ d.pin = r; }
+      refreshPin();
+    };
+    const pb = g('#pinBtn'); if (pb) pb.onclick = open;
+    const pp = g('#pinPrev'); if (pp) pp.onclick = open;
+    const pr = g('#pinRm'); if (pr) pr.onclick = () => { d.pin = null; refreshPin(); };
+  };
+  refreshPhotos(); refreshNotes(); refreshPin();
+  g('#fPrio').onchange = refreshPin;
+
+  g('#fPhotos').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    toast('Uploading…');
+    for (const f of files){
+      try {
+        const blob = await photoToBlob(f);
+        const path = cur.id + (d.category === 'hvac' ? '/hvac/' : '/') + d.id + '/' + uid() + '.jpg';
+        const {error} = await sb.storage.from('photos').upload(path, blob, {contentType:'image/jpeg'});
+        if (error) throw error;
+        d.photos.push(path); added.add(path);
+      } catch (err) { toast('Could not upload ' + f.name + ': ' + errMsg(err)); }
+    }
+    refreshPhotos();
+  };
+  g('#photoGrid').onclick = e => {
+    if (e.target.dataset.rm !== undefined){
+      const p = d.photos.splice(+e.target.dataset.rm, 1)[0];
+      if (added.has(p)){ added.delete(p); sb.storage.from('photos').remove([p]); } else removed.add(p);
+      refreshPhotos();
+    } else if (e.target.tagName === 'IMG'){ $('#bigPhoto').src = e.target.src; $('#photoDlg').showModal(); }
+  };
+
+  const persist = async () => {
+    d.updatedAt = now();
+    await api.saveTicket(d);
+    if (removed.size){ await sb.storage.from('photos').remove([...removed]); removed.clear(); }
+    added.clear();
+    await loadAll();
+  };
+  const guard = fn => async () => { try { await fn(); } catch (err) { toast('That didn’t work. ' + errMsg(err)); } };
+
+  g('#saveBtn').onclick = async () => {
+    if (!needTitle()) return;
+    collect(); const b = g('#saveBtn'); b.disabled = true;
+    try {
+      await persist();
+      const who = g('#fAssign');
+      if (who && who.value && who.value !== d.assignedTo){ await api.assign(d.id, who.value); await loadAll(); }
+    } catch (err) { b.disabled = false; g('#fErr').textContent = 'That didn’t save. ' + errMsg(err); return; }
+    dlg.close();
+    if (isNew) sentDlg(d.id); else { await openTicket(d.id); toast('Saved'); }
+  };
+  const as = g('#fAssign');
+  if (as) api.listPeople().then(list => {
+    if (d.assignedTo && !list.some(p => p.user_id === d.assignedTo)) return;
+    as.innerHTML = list.map(p => '<option value="' + p.user_id + '"' + (p.user_id === d.assignedTo ? ' selected' : '') + '>' + esc(p.display_name) + '</option>').join('');
+  }).catch(() => {});
+  dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+  dlg.addEventListener('close', () => { if (added.size) sb.storage.from('photos').remove([...added]); }, {once:true});
+  dlg.showModal();
+}
+
+/* ============================== ADMIN PANEL ============================== */
+/* Owners view everything at their theater and comment on renovations. Staff add and edit tickets; managers also fix and reopen; general managers also assign. See canFix/canAssign. */
+const THEATER_ROLES = {owner:'Theater owner', general_manager:'General manager', manager:'Manager', staff:'Staff'};
+const roleOptions = sel => Object.entries(THEATER_ROLES).map(([v, n]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + n + '</option>').join('');
+const TABS = {see_reno:'Renovation', see_hvac:'Heating & Cooling'};
+const tabChecks = attrs => '<div class="tabck">' + Object.entries(TABS).map(([k, n]) => '<label class="hck"><input type="checkbox" ' + attrs(k) + '><span>' + esc(n) + '</span></label>').join('') + '</div>';
+async function openAdmin(){
+  const dlg = $('#adminDlg');
+  const setLogo = async (box, logo) => {   // updates in place, so unsaved name/area edits stay
+    await api.setLogo(box.dataset.tid, logo);
+    await loadTheaters(); renderHeader();
+    const im = $('.tLogo', box); im.hidden = !logo; if (logo) im.src = logo;
+    $('[data-act=clearLogo]', box).hidden = !logo;
+  };
+  const draw = async () => {
+    await loadTheaters();
+    const {data:profs} = await sb.from('profiles').select('*').order('created_at');
+    const tname = id => (theaters.find(t => t.id === id) || {}).name || '—';
+    dlg.innerHTML = '<div class="dlgform"><div class="dhead"><h2>Logins &amp; settings</h2><button class="x" data-close aria-label="Close">✕</button></div>' +
+
+      '<div class="sec"><h3>Logins</h3><table class="tbl"><tr><th>Name</th><th>Email</th><th>Role</th><th>Theater</th><th>Extra tabs</th><th></th></tr>' +
+      (profs || []).map(p => '<tr><td>' + esc(p.display_name || '') + '</td><td>' + esc(p.email || '') + '</td><td>' +
+        (p.role === 'admin' ? 'Admin' : '<select data-role-for="' + p.user_id + '" aria-label="Role for ' + esc(p.display_name || p.email || '') + '">' + roleOptions(p.role) + '</select>') + '</td><td>' + (p.role === 'admin' ? 'All' : esc(tname(p.theater_id))) + '</td><td>' + (p.role === 'admin' ? 'All' : tabChecks(k => 'data-see="' + k + '" data-uid="' + p.user_id + '"' + (p[k] ? ' checked' : ''))) + '</td><td>' +
+        (p.user_id === me.user_id ? '<small>(you)</small>' : '<button class="btn small danger" data-act="rmUser" data-uid="' + p.user_id + '">Remove access</button>') + '</td></tr>').join('') +
+      '</table>' +
+      '<div class="box" style="margin-top:12px"><h4>Add a login</h4><div class="inline">' +
+      '<div><label class="f">Email</label><input id="nuEmail" type="email"></div>' +
+      '<div><label class="f">Display name</label><input id="nuName"></div>' +
+      '<div><label class="f">Temporary password</label><input id="nuPass" type="text" placeholder="8+ characters"></div>' +
+      '<div><label class="f">Role</label><select id="nuRole">' + roleOptions('staff') + '<option value="admin">Admin</option></select></div>' +
+      '<div><label class="f">Theater</label><select id="nuTheater">' + theaters.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div>' +
+      '</div><label class="f">Extra tabs this login can see</label>' + tabChecks(k => 'data-new="' + k + '"') + '<div style="margin-top:12px"><button class="btn primary" data-act="addUser">Create login</button></div>' +
+      '<p class="hint">Give them the temporary password; they can use “Forgot password?” on the sign-in page to choose their own. Everyone sees Problems. Renovation (which includes costs) and Heating &amp; Cooling stay hidden until you tick them. A theater owner can look at reports but not change them.</p></div></div>' +
+      '<div class="sec"><h3>Theaters</h3>' + theaters.map(t =>
+        '<div class="box" data-tid="' + t.id + '"><h4>' + esc(t.name) + '</h4>' +
+        '<label class="f">Logo</label><div class="inline" style="align-items:center"><img class="logo tLogo" alt="Current logo"' + (t.logo ? ' src="' + esc(t.logo) + '"' : ' hidden') + '>' +
+        '<label class="btn small">Choose logo<input type="file" accept="image/*" hidden data-logo></label>' +
+        '<button class="btn small ghost" data-act="clearLogo"' + (t.logo ? '' : ' hidden') + '>Remove logo</button></div>' +
+        '<label class="f">Name</label><input class="tName" value="' + esc(t.name) + '">' +
+        '<label class="f">Areas (one per line)</label><textarea class="tAreas" rows="5">' + esc((t.areas || []).join('\n')) + '</textarea>' +
+        '<div class="inline" style="margin-top:10px"><button class="btn small primary" data-act="saveTheater">Save</button>' +
+        FLOORS.map(f => '<label class="btn small">Upload floor ' + f.id + ' plan<input type="file" accept="image/*" hidden data-plan="' + f.id + '"></label>').join('') +
+        FLOORS.map(f => '<button class="btn small ghost" data-act="clearPlan" data-floor="' + f.id + '">Clear floor ' + f.id + '</button>').join('') +
+        '</div></div>').join('') +
+      '<div class="box"><h4>Add a theater</h4><div class="inline"><div><label class="f">Name</label><input id="ntName" placeholder="e.g. Grayling Rialto"></div>' +
+      '<div><button class="btn primary" data-act="addTheater">Add theater</button></div></div></div></div>' +
+      '<div class="sec"><h3>Backup</h3><button class="btn" id="exportBtn">' + ic('download-simple') + 'Download a copy of every report</button></div></div>';
+
+    dlg.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dlg.close());
+    $('#exportBtn', dlg).onclick = async () => {
+  const blob = new Blob([JSON.stringify({exportedAt:now(), theater:cur.name, tickets:await api.listTickets()}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = cur.name.replace(/[^A-Za-z0-9]+/g, '-') + '-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+    dlg.querySelectorAll('[data-role-for]').forEach(sel => {
+      let was = sel.value;
+      sel.onchange = async () => {
+        try {
+          const {data, error} = await sb.from('profiles').update({role:sel.value}).eq('user_id', sel.dataset.roleFor).select('user_id');
+          if (error) throw error;
+          if (!data || !data.length) throw new Error('that login was not found');
+          was = sel.value; toast('Role changed to ' + THEATER_ROLES[was]);
+        } catch (err) { sel.value = was; toast('Role not changed: ' + errMsg(err)); }
+      };
+    });
+    dlg.querySelectorAll('[data-see]').forEach(c => c.onchange = async () => {
+      const k = c.dataset.see;
+      try {
+        const {data, error} = await sb.from('profiles').update({[k]:c.checked}).eq('user_id', c.dataset.uid).select('user_id');
+        if (error) throw error;
+        if (!data || !data.length) throw new Error('that login was not found');
+        toast(TABS[k] + (c.checked ? ' is now visible to them' : ' is now hidden from them'));
+      } catch (err) { c.checked = !c.checked; toast('Not changed: ' + errMsg(err)); }
+    });
+    dlg.querySelectorAll('[data-logo]').forEach(inp => inp.onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const box = e.target.closest('.box'); e.target.value = '';
+      try { toast('Saving logo…'); await setLogo(box, await logoToDataUrl(f)); toast('Logo updated'); }
+      catch (err) { toast('Logo not changed: ' + errMsg(err)); }
+    });
+    dlg.querySelectorAll('[data-plan]').forEach(inp => inp.onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const tid = e.target.closest('.box').dataset.tid;
+      try { toast('Uploading plan…'); await api.setPlan(tid, +e.target.dataset.plan, f); urlCache.clear(); toast('Floor ' + e.target.dataset.plan + ' plan updated'); }
+      catch (err) { toast('Upload failed: ' + errMsg(err)); }
+    });
+  };
+
+  dlg.onclick = async e => {
+    const act = e.target.dataset && e.target.dataset.act; if (!act) return;
+    const box = e.target.closest('.box');
+    try {
+      if (act === 'saveTheater'){
+        const areas = $('.tAreas', box).value.split('\n').map(s => s.trim()).filter(Boolean);
+        const name = $('.tName', box).value.trim(); if (!name) return toast('Name required');
+        const {error} = await sb.from('theaters').update({name, areas}).eq('id', box.dataset.tid); if (error) throw error;
+        toast('Saved'); await draw(); renderHeader();
+      } else if (act === 'clearLogo'){
+        await setLogo(box, null); toast('Logo removed');
+      } else if (act === 'clearPlan'){
+        await api.clearPlan(box.dataset.tid, +e.target.dataset.floor); urlCache.clear(); toast('Plan cleared');
+      } else if (act === 'addTheater'){
+        const name = $('#ntName', dlg).value.trim(); if (!name) return toast('Give the theater a name');
+        const {error} = await sb.from('theaters').insert({name}); if (error) throw error;
+        toast('Theater added'); await draw(); renderHeader();
+      } else if (act === 'rmUser'){
+        if (!confirm('Remove this login’s access? Their account stays but they see nothing.')) return;
+        const {error} = await sb.from('profiles').delete().eq('user_id', e.target.dataset.uid); if (error) throw error;
+        toast('Access removed'); await draw();
+      } else if (act === 'addUser'){
+        const email = $('#nuEmail', dlg).value.trim(), pass = $('#nuPass', dlg).value, name = $('#nuName', dlg).value.trim();
+        const role = $('#nuRole', dlg).value, tid = $('#nuTheater', dlg).value;
+        if (!email || pass.length < 8) return toast('Email and an 8+ character password required');
+        // Separate client so creating the user does not log the admin out.
+        const tmp = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false}});
+        const {data, error} = await tmp.auth.signUp({email, password:pass});
+        if (error) throw error;
+        if (!data.user || (data.user.identities && data.user.identities.length === 0)) throw new Error('That email already has an account.');
+        const {error:e2} = await sb.from('profiles').insert({user_id:data.user.id, email, display_name:name || email, role, theater_id: role === 'admin' ? null : tid, see_reno:$('[data-new=see_reno]', dlg).checked, see_hvac:$('[data-new=see_hvac]', dlg).checked});
+        if (e2) throw e2;
+        toast('Login created'); await draw();
+      }
+    } catch (err) { toast('That didn’t work. ' + errMsg(err)); }
+  };
+
+  await draw();
+  dlg.showModal();
+}
+
+/* ============================== WIRING ============================== */
+document.querySelectorAll('[data-ic]').forEach(e => { e.outerHTML = ic(e.dataset.ic); });
+$('#newBtn').onclick = () => openTicket(null);
+/* Coming back to the page refreshes it, so nobody needs a refresh button. */
+document.addEventListener('visibilitychange', () => { const a = document.activeElement; if (!document.hidden && me && cur && !document.querySelector('dialog[open]') && !(a && a.value)) reload().catch(() => {}); });
+$('#theaterSel').onchange = async e => {
+  cur = theaters.find(t => t.id === e.target.value) || cur;
+  try { localStorage.setItem('brt-theater', cur.id); } catch (err) {}
+  urlCache.clear(); R.id = null; await showSection(sec);
+};
+document.querySelectorAll('#secs button').forEach(b => b.onclick = () => showSection(b.dataset.sec));
+document.querySelectorAll('#maintSec .tabs button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+$('#q').oninput = e => { F.q = e.target.value.trim(); render(); };
+$('#fSort').onchange = e => { F.sort = e.target.value; render(); };
+$('#fPrioF').innerHTML = '<option value="all">Any urgency</option>' + PRIORITIES.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('');
+$('#fPrioF').onchange = e => { F.prio = e.target.value; render(); };
+$('#list').onclick = onTicketClick;
+async function onTicketClick(e){
+  const c = e.target.closest('.card'); if (!c) return;
+  const t = tickets.find(x => x.id === c.dataset.id); if (!t) return;
+  const b = e.target.closest('[data-act]'), act = b && b.dataset.act;
+  try {
+    if (act === 'seen'){ await api.markSeen(t.id); await loadAll(); toast('Marked as seen'); }
+    else if (act === 'fix') await doFix(t);
+    else if (act === 'restore'){ await setStatus(t, 'open', reopenNote(t)); await loadAll(); toast('Back on the open list'); }
+    else openTicket(t.id);
+  } catch (err) { toast('That didn’t work. ' + errMsg(err)); }
+}
+$('#photoDlg').onclick = () => $('#photoDlg').close();
+
+boot().catch(err => { console.error(err); screen('#loginView'); $('#lErr').textContent = errMsg(err); });
+</script>
+</body>
+</html>
